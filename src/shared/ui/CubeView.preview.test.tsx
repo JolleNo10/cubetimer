@@ -220,6 +220,13 @@ it("anchors exact F2L practice to its saved grip and keeps relative gyro trackin
   now += 121;
   sample(physicalPose);
   expect(remounted.experimentalAddMove.mock.calls.map(call => call[0])).toEqual(expected);
+
+  const resetAgain = findElement(renderLive(props), "button")!;
+  (resetAgain.props.onClick as () => void)();
+  await settle();
+  expect(solveAlg).toHaveBeenLastCalledWith(controller.pattern);
+  expect(remounted.experimentalSetupAlg?.toString()).toBe(rotationTokensBetween(IDENTITY, target).join(" "));
+  expect(JSON.stringify(renderLive(props))).toContain("Gyro aligned to setup");
 });
 
 it("disables Reset gyro in protected phases and reports only successful runtime resets", () => {

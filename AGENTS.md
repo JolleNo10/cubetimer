@@ -1,6 +1,6 @@
 # Repository instructions
 
-This is the canonical, tool-neutral working agreement for agents in this repository. Codex loads it directly; Claude Code reaches it through `CLAUDE.md`, which points here. Follow any applicable nested `AGENTS.md` before changing a feature.
+This is the canonical, tool-neutral working agreement for agents in this repository. Follow any applicable nested `AGENTS.md` before changing a feature.
 
 ## Architecture and discovery
 
@@ -34,11 +34,6 @@ On this Windows workspace, invoke Vite, Vitest, or esbuild commands (including n
 
 Do not investigate or fix unrelated failures, warnings, formatting issues, or feature problems found during verification. Briefly report demonstrably unrelated failures and continue the requested scope when possible. Do not call something pre-existing unless established.
 
-## RepoWise hooks
-
-`.codex/hooks.json` is the active lean RepoWise configuration. The previous full-refresh configuration is saved in `.codex/hooks.repowise-full.json`; restore full behavior by replacing `hooks.json` with its contents. The RepoWise MCP configuration remains enabled.
-
 ## Implementation delivery
 
 After verification and primary review, the designated agent commits all in-scope changes on the current branch and pushes that branch to its configured upstream by default. Run `git add`, `git commit`, and `git push` directly in the host/escalated context; do not first try state-changing Git commands in the sandbox, where repository metadata is read-only. Do not stop at an uncommitted worktree or local-only commit, and do not ask whether to commit or push unless the user explicitly opts out or the required Git operation encounters an actual authentication or authorization failure. Report the commit SHA, push result, and any residual verification failure.
-
