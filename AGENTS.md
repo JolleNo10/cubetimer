@@ -10,11 +10,15 @@ Prefer controllers, adapters, stores, components, and relevant tests as discover
 
 ## Ownership and delegation
 
-The primary agent owns requirements, design decisions, scope, and acceptance criteria. It performs only the inspection needed to establish those, then delegates implementation to an implementer, including trivial changes, unless the user explicitly overrides delegation.
+The primary agent owns requirements, scope, design, acceptance criteria, integration, and final review. Delegate bounded implementation to a lower-cost implementer when available. Handle trivial edits directly when delegation would cost more than the work, or work directly if delegation is unavailable. Follow the active tool’s model and reasoning settings.
 
 Give each implementer a compact, isolated brief with the objective, relevant anchors, constraints, acceptance criteria, and verification expectations. The implementer investigates the scoped change in enough detail to implement it safely, makes the change, and performs scoped verification. It reports concise changes, verification results, and remaining issues. Reuse the implementer for follow-up fixes.
 
 Delegate in parallel only when ownership is independent. Avoid duplicate reads and checks. The primary reviews the resulting diff and verification before one designated agent performs any commit or push. Stop for primary review before Git delivery.
+
+## Change scope
+
+Verify reported behavior against relevant code and tests. Address the root cause with the smallest coherent change. Prefer extending existing abstractions or refactoring their responsibilities before adding new ones. Preserve ownership boundaries and avoid duplicate state and unrelated cleanup.
 
 ## Risk and quick fixes
 
@@ -24,7 +28,7 @@ Search `MISTAKES.md` selectively when a relevant lesson may apply. Add an entry 
 
 ## Documentation
 
-Implementation conforming to current architecture needs no architecture documentation update. Update current-state docs if they become incorrect; record durable architectural decisions and rejected alternatives in the affected architecture document. Do not update docs for implementation details that leave documented architecture true.
+Update affected current-state docs in the same change only when they would become inaccurate or a durable architectural decision is made. Record the rule, rejected alternative, and rationale there. Skip local implementation details. Do not create ADRs or Change Specs.
 
 ## Windows verification
 
