@@ -93,15 +93,6 @@ export function StepScatter({ steps, comparison, mode }: {
   const py = (value: number) => H - BOTTOM - ((value - y0) / (y1 - y0)) * (H - BOTTOM - TOP);
   const plotted = placeLabels(points.map((p) => ({ ...p, cx: px(p.x), cy: py(p.y), r: 4 + Math.min(p.step.sliceTurns, 20) * 0.3 })));
 
-  // Thinking against turning splits into four corners at your usual.
-  const corners = mode === "thinkturn" ? (() => {
-    const usuals = points.flatMap((p) => (p.usual ? [p.usual] : []));
-    const pool = usuals.length ? usuals : points;
-    const midX = pool.reduce((sum, p) => sum + p.x, 0) / pool.length;
-    const midY = pool.reduce((sum, p) => sum + p.y, 0) / pool.length;
-    return { x: px(midX), y: py(midY) };
-  })() : null;
-
   // Execution time is moves over speed, so equal move counts are curves on that view.
   const moveCurves = mode === "speed" ? niceTicks(
     Math.min(...points.map((p) => p.step.sliceTurns)) * 0.8,
@@ -129,17 +120,6 @@ export function StepScatter({ steps, comparison, mode }: {
       : `${insightPoint.step.name} ${mode === "thinkturn" ? "recognition" : "execution"} was ${seconds(Math.abs(insightPoint.delta))}s ${insightPoint.delta > 0 ? "slower than" : "faster than"} usual${insightDetail}.`} Arrows point from usual to this solve.</p> : null}
     <svg className="rc-scatter" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={view.label}>
       <ArrowMarker id={marker} />
-      {corners ? (
-        <g>
-          <rect x={corners.x} y={corners.y} width={Math.max(0, W - RIGHT - corners.x)} height={Math.max(0, H - BOTTOM - corners.y)} className="rc-quadrant" />
-          <line x1={corners.x} x2={corners.x} y1={TOP} y2={H - BOTTOM} className="rc-divider" />
-          <line x1={LEFT} x2={W - RIGHT} y1={corners.y} y2={corners.y} className="rc-divider" />
-          <text x={LEFT + 6} y={TOP + 22} className="rc-corner">THINK SLOW · TURN SLOW</text>
-          <text x={W - RIGHT - 6} y={TOP + 22} textAnchor="end" className="rc-corner">THINK SLOW · TURN FAST</text>
-          <text x={LEFT + 6} y={H - BOTTOM - 6} className="rc-corner">THINK FAST · TURN SLOW</text>
-          <text x={W - RIGHT - 6} y={H - BOTTOM - 6} textAnchor="end" className="rc-corner">THINK FAST · TURN FAST</text>
-        </g>
-      ) : null}
       {niceTicks(x0, x1).map((value) => (
         <g key={`x${value}`}>
           <line x1={px(value)} x2={px(value)} y1={TOP} y2={H - BOTTOM} className="rc-grid" />

@@ -19,6 +19,8 @@ export type StepComparison = {
   p75Ms: number;
   /** The comparison solves' times for this step, oldest first. */
   series: number[];
+  /** Whether each historical sample skipped this step, oldest first. */
+  skippedSeries?: boolean[];
   /**
    * Medians over the comparison solves that did not skip this step; `null` when every
    * one of them skipped it.
@@ -181,6 +183,7 @@ export function compareSolveToHistory(
         p25Ms: percentile(series, 0.25)!,
         p75Ms: percentile(series, 0.75)!,
         series,
+        skippedSeries: history.map((candidate) => candidate.skipped === true),
         medianRecognitionMs: medianOrNull(turned.map((candidate) => candidate.recognitionMs)),
         medianExecutionMs: medianOrNull(turned.map((candidate) => candidate.executionMs)),
         medianMoves: medianOrNull(turned.map((candidate) => candidate.sliceTurns)),

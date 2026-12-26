@@ -3,7 +3,7 @@ import { CfopAnalysisWarning } from "./CfopAnalysisQuality";
 import { formatTime } from "../../../shared/time";
 import { type SolveAnalysis, type SolveStep } from "../../../cube/analysis";
 import { RECOGNITION_NOTE } from "../../statistics/state/statistics";
-import type { Solve } from "../../../app/types";
+import type { CompareScope, Solve } from "../../../app/types";
 import { DetailedStepBreakdown } from "./StepBreakdown";
 import { ResultCharts } from "./resultCharts/ResultCharts";
 import { useResultHistory } from "./resultCharts/useResultHistory";
@@ -27,6 +27,14 @@ export function SolveAnalysisReview({ solve, solves, analysis: suppliedAnalysis,
       <ReviewMetric label={"Pauses ≥250\u00a0ms"} value={String(analysis.pauses.length)} detail={`${formatTime(pauseMs)}s total`} />
       <ReviewMetric label="Longest pause" value={formatTime(analysis.pauses.length ? Math.max(...analysis.pauses.map((pause) => pause.durationMs)) : undefined)} />
     </div>
+    <label className="result-history-scope small">
+      <span className="faint">Compare with</span>
+      <select value={history.scope} onChange={(event) => history.setScope(event.target.value as CompareScope)}
+        title="Changes the comparison history used by the chart and step table. Saved for this session.">
+        <option value="session">This session</option>
+        <option value="event">All sessions for this event</option>
+      </select>
+    </label>
     {isUsableCfopAnalysis(solve) ? <SolveCoachingInsight steps={analysis.steps} comparison={history.comparison} loading={history.loading}
       onPracticeStep={onPracticeStep} /> : null}
     {analysis.stepsSkipped > 0 ? <div className="result-badge">{analysis.stepsSkipped} {analysis.stepsSkipped === 1 ? "step" : "steps"} skipped</div> : null}
@@ -34,8 +42,7 @@ export function SolveAnalysisReview({ solve, solves, analysis: suppliedAnalysis,
     {/* Chart beside the table when the panel is wide enough, above it otherwise. */}
     <div className="result-analysis">
       <div className="result-analysis-body">
-        <ResultCharts analysis={analysis} comparison={history.comparison} spread={history.spread}
-          scope={history.scope} loading={history.loading} onScope={history.setScope} />
+        <ResultCharts analysis={analysis} comparison={history.comparison} spread={history.spread} loading={history.loading} />
         <DetailedStepBreakdown analysis={analysis} onPracticeStep={isUsableCfopAnalysis(solve) ? onPracticeStep : undefined}
           comparison={history.comparison} caseSpread={history.spread} slim />
       </div>

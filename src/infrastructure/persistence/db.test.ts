@@ -380,11 +380,11 @@ describe("correction migration", async () => {
 
 describe("mergeSettings", () => {
   it("defaults the result charts and drops unknown choices", () => {
-    expect(mergeSettings({})).toMatchObject({ resultChart: "dial", resultScatter: "recexec" });
+    expect(mergeSettings({})).toMatchObject({ resultChart: "timeline", resultScatter: "recexec" });
     expect(mergeSettings({ resultChart: "dial", resultScatter: "speed" })).toMatchObject({ resultChart: "dial", resultScatter: "speed" });
-    expect(mergeSettings({ resultChart: "pie" as never, resultScatter: "3d" as never })).toMatchObject({ resultChart: "dial", resultScatter: "recexec" });
-    // Bullets moved into the step table; a stored choice of it falls back to the dial.
-    expect(mergeSettings({ resultChart: "bullets" as never }).resultChart).toBe("dial");
+    expect(mergeSettings({ resultChart: "pie" as never, resultScatter: "3d" as never })).toMatchObject({ resultChart: "timeline", resultScatter: "recexec" });
+    // Bullets moved into the step table; a stored choice falls back to the default view.
+    expect(mergeSettings({ resultChart: "bullets" as never }).resultChart).toBe("timeline");
   });
 
   it.each([undefined, {}])("defaults old last-layer settings to Full/Full", (stored) => {

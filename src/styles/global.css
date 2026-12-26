@@ -521,8 +521,6 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 .result-charts-tabs button { padding: 4px 11px; }
 .result-charts-tabs button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
 .result-charts-tabs.secondary button { font-size: 11.5px; padding: 3px 9px; }
-.result-charts-scope { display: inline-flex; align-items: center; gap: 6px; }
-.result-charts-scope select { padding: 3px 6px; font-size: 12px; }
 .result-charts svg { display: block; width: 100%; height: auto; overflow: visible; }
 .rc-axis { fill: var(--text-faint); font-size: 10px; font-family: var(--mono); }
 .rc-label { fill: var(--text-dim); font-size: 11px; font-family: var(--sans); }
@@ -540,9 +538,6 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 .rc-dial-arc.recognising { stroke-width: 10; }
 .rc-dial-tick { stroke: var(--text-dim); stroke-width: 1.2; }
 .rc-dial-total { fill: var(--text); font-size: 30px; font-weight: 700; }
-.rc-quadrant { fill: color-mix(in oklab, var(--accent) 7%, transparent); }
-.rc-divider { stroke: var(--border-strong); stroke-dasharray: 4 3; }
-.rc-corner { fill: var(--text-faint); font-size: 9.5px; letter-spacing: 0.04em; font-family: var(--sans); }
 .rc-curve { fill: none; stroke: var(--text-faint); stroke-dasharray: 3 4; }
 .rc-spread { display: grid; gap: 6px; }
 .rc-trends { display: grid; gap: 6px; }
@@ -551,6 +546,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 .rc-trend-plot { position: relative; display: block; min-width: 0; }
 .result-charts .rc-trend-row svg { height: 30px; }
 .rc-trend-now { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel); }
+.rc-trend-point { fill: var(--text-faint); }
 .rc-trend-band { fill: color-mix(in oklab, var(--text-faint) 22%, transparent); }
 .rc-trend-median { stroke: var(--text-dim); stroke-dasharray: 3 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .rc-trend-line { fill: none; stroke: var(--text-faint); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
@@ -558,6 +554,16 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 .rc-trend-delta.faster { color: var(--accent); }
 .rc-trend-delta.slower { color: var(--amber); }
 .rc-trend-delta.same { color: var(--text-faint); }
+.rc-timeline { display: grid; gap: 2px; min-width: 0; }
+.rc-timeline .rc-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.rc-timeline .rc-key span { display: inline-flex; align-items: center; gap: 5px; }
+.rc-timeline .rc-key i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; }
+.rc-timeline-recognition { background: color-mix(in oklab, var(--accent) 32%, transparent); }
+.rc-timeline-execution { background: var(--accent); }
+.rc-trend-skip { fill: var(--text-faint); font-size: 11px; font-family: var(--sans); }
+.result-charts-note { line-height: 1.4; }
+.result-history-scope { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 8px 0 14px; }
+.result-history-scope select { max-width: 100%; padding: 5px 8px; font-size: 12px; }
 .rc-sample { fill: var(--text-faint); opacity: 0.55; }
 .rc-median-tick { stroke: var(--text-dim); stroke-width: 1.5; }
 .result-note { margin: 12px 0 0; color: var(--text-faint); font-size: 11px; line-height: 1.45; }
@@ -565,6 +571,10 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 
 @media (max-width: 920px) {
   .result-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .result-history-scope { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .rc-trend-row { grid-template-columns: 34px minmax(0, 1fr) 44px; gap: 5px; }
 }
 .timer-card {
   position: relative;

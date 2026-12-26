@@ -220,8 +220,8 @@ export type Settings = {
   resultScatter: ResultScatter;
 };
 
-export type ResultChart = "dial" | "scatter" | "spread" | "trend";
-export const RESULT_CHARTS: readonly ResultChart[] = ["dial", "scatter", "spread", "trend"];
+export type ResultChart = "timeline" | "dial" | "spread" | "trend" | "scatter";
+export const RESULT_CHARTS: readonly ResultChart[] = ["timeline", "dial", "spread", "trend", "scatter"];
 export type ResultScatter = "recexec" | "speed" | "thinkturn";
 export const RESULT_SCATTERS: readonly ResultScatter[] = ["recexec", "speed", "thinkturn"];
 
@@ -248,6 +248,6 @@ export const DEFAULT_SETTINGS: Settings = {
   dateFormat: "locale",
   timeFormat: "locale",
   timeZone: "",
-  resultChart: "dial",
+  resultChart: "timeline",
   resultScatter: "recexec",
 };

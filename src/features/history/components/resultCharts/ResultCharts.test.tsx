@@ -10,6 +10,7 @@ import { caseSpread, compareSolveToHistory } from "../../../statistics/state/sta
 import { ResultCharts } from "./ResultCharts";
 import { CaseSpread } from "./CaseSpread";
 import { SolveDial } from "./SolveDial";
+import { SolveTimeline } from "./SolveTimeline";
 import { StepTrends } from "./StepTrends";
 import { DetailedStepBreakdown } from "../StepBreakdown";
 import { StepScatter } from "./StepScatter";
@@ -42,7 +43,7 @@ function charts(chart: ResultChart, scatter: ResultScatter = "recexec") {
   const controller = new Controller();
   controller.settings.update((settings) => ({ ...settings, resultChart: chart, resultScatter: scatter }));
   return renderToStaticMarkup(<ControllerContext.Provider value={controller}>
-    <ResultCharts analysis={analysis} comparison={comparison} spread={spread} scope="session" loading={false} onScope={() => {}} />
+    <ResultCharts analysis={analysis} comparison={comparison} spread={spread} loading={false} />
   </ControllerContext.Provider>);
 }
 
@@ -52,13 +53,12 @@ describe("Result charts", () => {
     expect(spread?.[1].label).toBe("F2L 1");
   });
 
-  it.each(["dial", "scatter", "spread", "trend"] as const)("shows the %s chart the solver chose, marked as pressed", (chart) => {
+  it.each(["timeline", "dial", "scatter", "spread", "trend"] as const)("shows the %s chart the solver chose, marked as pressed", (chart) => {
     const html = charts(chart);
     const pressed = [...html.matchAll(/aria-pressed="true"[^>]*>([^<]+)</g)].map((match) => match[1]);
-    expect(pressed[0].toLowerCase()).toBe(chart);
+    expect(pressed[0].toLowerCase()).toBe(chart === "spread" ? "case comparison" : chart === "trend" ? "recent trend" : chart);
     expect(html.includes('aria-label="Scatter view"')).toBe(chart === "scatter");
-    expect(html).toContain("Compare with");
-    expect(html).toContain("result-chart-takeaway");
+    expect(html.includes("result-chart-takeaway")).toBe(chart !== "timeline" && chart !== "trend");
   });
 
   it("explains the dial rings and scatter arrow", () => {
@@ -71,7 +71,7 @@ describe("Result charts", () => {
     const controller = new Controller();
     controller.settings.update((settings) => ({ ...settings, resultChart: "scatter" }));
     const html = renderToStaticMarkup(<ControllerContext.Provider value={controller}>
-      <ResultCharts analysis={analysis} comparison={comparison} spread={spread} scope="event" loading onScope={() => {}} />
+      <ResultCharts analysis={analysis} comparison={comparison} spread={spread} loading />
     </ControllerContext.Provider>);
     expect(html).not.toContain("Arrows point");
     expect(html).not.toContain("result-charts-note");
@@ -91,10 +91,32 @@ describe("chart marks", () => {
     expect(renderToStaticMarkup(<StepTrends steps={analysis.steps} comparison={null} />)).toContain("after 3 comparable solves");
   });
 
+  it("breaks trend lines at skipped history and omits the baseline when no valid history exists", () => {
+    const adjusted = {
+      ...comparison!,
+      steps: comparison!.steps.map((step, index) => ({
+        ...step,
+        skippedSeries: index === 0 ? [false, true, false] : [true, true, true],
+      })),
+    };
+    const html = renderToStaticMarkup(<StepTrends steps={analysis.steps} comparison={adjusted} />);
+    expect(html).toContain('class="rc-trend-skip">x</text>');
+    expect(html).toContain('class="rc-trend-point"');
+    expect(html).toContain("no history");
+  });
+
   it("draws the solve as a lap with the total in the middle and a tick per move", () => {
     const html = renderToStaticMarkup(<SolveDial analysis={analysis} />);
     expect(html).toContain(`${analysis.sliceTurns} moves`);
     expect(html.match(/class="rc-dial-tick"/g)).toHaveLength(analysis.sliceTurns);
+  });
+
+  it("uses a shared elapsed-time scale for timeline segments", () => {
+    const html = renderToStaticMarkup(<SolveTimeline analysis={analysis} />);
+    expect(html).toContain("ELAPSED TIME");
+    expect(html).toContain("Recognition");
+    expect(html).toContain("Execution");
+    expect(html.match(/class="rc-grid"/g)?.length).toBeGreaterThan(1);
   });
 
   it("draws arrows from the usual only when there is history", () => {
@@ -105,14 +127,14 @@ describe("chart marks", () => {
   it("leaves the unmeasured cross out of thinking against turning", () => {
     const html = renderToStaticMarkup(<StepScatter steps={analysis.steps} comparison={comparison} mode="thinkturn" />);
     expect(html).not.toContain(">Cross</text>");
-    expect(html).toContain("THINK FAST · TURN FAST");
+    expect(html).not.toContain("THINK FAST");
   });
 
   it("spreads each case against its earlier times", () => {
     const html = renderToStaticMarkup(<CaseSpread rows={spread} loading={false} />);
     expect(html).toContain("OLL 27");
     expect(html).toContain("PLL T");
-    expect(html).toMatch(/beat \d+%/);
+    expect(html).toMatch(/faster than \d+%/);
     expect(renderToStaticMarkup(<CaseSpread rows={null} loading />)).toContain("Loading your history");
   });
 
