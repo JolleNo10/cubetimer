@@ -54,6 +54,17 @@ const dialog = page.getByRole("region", { name: "Solve review" });
 const replayBreakdown = dialog.locator(".replay-steps .detailed-breakdown");
 const replayRows = replayBreakdown.locator(".phase-row");
 check("the replay shows the breakdown", await replayRows.count() === 7);
+const replayMainBox = await dialog.locator(".replay-main").boundingBox();
+const breakdownBox = await dialog.locator(".replay-steps").boundingBox();
+const firstRowBox = await replayRows.first().boundingBox();
+const suggestions = dialog.locator(".replay-inline-suggestions");
+const suggestionCount = await suggestions.count();
+const suggestionsBox = suggestionCount ? await suggestions.boundingBox() : null;
+const viewportHeight = page.viewportSize().height;
+check("breakdown opens beside the cube", breakdownBox.x >= replayMainBox.x + replayMainBox.width - 8, JSON.stringify({ replayMainBox, breakdownBox }));
+check("the first breakdown row is fully visible at open", firstRowBox.y >= 0 && firstRowBox.y + firstRowBox.height <= viewportHeight, JSON.stringify(firstRowBox));
+if (suggestionCount) check("suggestions follow cube, controls and breakdown", suggestionsBox.y >= breakdownBox.y + breakdownBox.height - 8 && suggestionsBox.y >= replayMainBox.y + replayMainBox.height - 8,
+  JSON.stringify({ replayMainBox, breakdownBox, suggestionsBox }));
 const replayHeading = (await replayBreakdown.locator(".detailed-step-heading").innerText()).trim();
 check(
   "the replay has the detailed breakdown headings",

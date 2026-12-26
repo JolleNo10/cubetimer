@@ -478,11 +478,6 @@ export function SolveReviewDialog({
           {solve.analysis ? (
             <div className="replay-steps">
               {!correctionPreview ? <CfopAnalysisWarning solve={storedSolve} /> : null}
-              {inline && canInterpret ? (
-                <SolveReviewPanel solve={solve} analysis={solve.analysis} activeStep={activeStep}
-                  correctionPreview={!!correctionPreview}
-                  onPreview={showAlternative} />
-              ) : null}
               <div className="panel-title" style={{ marginBottom: 8 }}>
                 Breakdown
               </div>
@@ -508,6 +503,13 @@ export function SolveReviewDialog({
               ) : null}
             </div>
           ) : null}
+        {inline && canInterpret && solve.analysis ? (
+          <div className="replay-inline-suggestions">
+            <SolveReviewPanel solve={solve} analysis={solve.analysis} activeStep={activeStep}
+              correctionPreview={!!correctionPreview}
+              onPreview={showAlternative} />
+          </div>
+        ) : null}
         </div>
         {correctionPreview ? <div className="dialog-foot" style={{ flexShrink: 0 }}>
           <button onClick={onClose}>Cancel</button>

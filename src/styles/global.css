@@ -127,6 +127,8 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 .replay-inline .replay-body { overflow: auto; }
 .replay-inline .replay-main { position: static; }
 .replay-inline .replay-steps { border-left: 1px solid var(--border); border-top: 0; padding: 0 0 0 18px; }
+.replay-inline-suggestions { grid-column: 1 / -1; min-width: 0; }
+.replay-inline-suggestions .review-panel { margin-top: 0; }
 .result-title-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
 .result-review-button { justify-self: center; }
 .result-title-row > .phase-case, .result-title-row > .solve-outlier-notice { justify-self: end; }
