@@ -1,123 +1,44 @@
 # Repository instructions
 
-This file is the canonical working agreement for every agent in this
-repository, whichever tool loads it. Codex loads it directly; Claude Code
-reaches it through `CLAUDE.md`, which does nothing but point here. Keep it
-tool-neutral, and keep each rule in exactly one place.
+This is the canonical, tool-neutral working agreement for agents in this repository. Codex loads it directly; Claude Code reaches it through `CLAUDE.md`, which points here. Follow any applicable nested `AGENTS.md` before changing a feature.
 
-Follow the applicable nested `AGENTS.md` before modifying a feature.
+## Architecture and discovery
 
-## Architecture context
+`docs/architecture/` describes the system as it exists now. Start with `docs/architecture/SYSTEM.md` and follow its **Agent loading** section to the smallest relevant document and source anchors. Load only what the task needs. Do not scan sibling features unless the change crosses a feature boundary, and stop once ownership, affected contracts, and a safe implementation are clear. Generated case, algorithm, and thumbnail datasets are not discovery anchors unless their contents or authority pipeline are in scope.
 
-`docs/architecture/` is the authoritative description of the system as it
-exists now. Start at `docs/architecture/SYSTEM.md`: its **Agent loading**
-section routes each kind of task to the smallest relevant document, and every
-architecture document repeats that routing for its own area. The routing table
-is deliberately not copied here — one copy cannot drift.
+Prefer controllers, adapters, stores, components, and relevant tests as discovery anchors. Avoid loading large generated, static, or data files merely for discovery.
 
-Load only what the task needs and stop once the change can be made safely. Do
-not scan sibling features unless the task crosses a feature boundary.
+## Ownership and delegation
 
-Record mistakes in `MISTAKES.md`: what happened, the root cause, and the
-prevention.
+The primary agent owns requirements, design decisions, scope, and acceptance criteria. It performs only the inspection needed to establish those, then delegates implementation to an implementer, including trivial changes, unless the user explicitly overrides delegation.
 
+Give each implementer a compact, isolated brief with the objective, relevant anchors, constraints, acceptance criteria, and verification expectations. The implementer investigates the scoped change in enough detail to implement it safely, makes the change, and performs scoped verification. It reports concise changes, verification results, and remaining issues. Reuse the implementer for follow-up fixes.
 
+Delegate in parallel only when ownership is independent. Avoid duplicate reads and checks. The primary reviews the resulting diff and verification before one designated agent performs any commit or push. Stop for primary review before Git delivery.
 
-### Quick fixes
+## Risk and quick fixes
 
-When the user explicitly asks for a **quick fix**, **small fix**, or similarly
-minimal handling, keep the implementation and verification process proportional
-if the change is confirmed to be narrow and low risk.
+Use the automatic quick path for confirmed localized, low-risk changes that do not affect architecture, persistence, shared contracts, public boundaries, or cross-feature behavior. Make the smallest safe change and use only the narrowest useful verification. Do not widen into unrelated cleanup, tests, or broad checks without a concrete reason. If investigation finds broader risk, use proportionate verification and explain the change in scope.
 
-A quick fix is appropriate for a localized change with no meaningful impact on
-architecture, persistence, shared contracts, public boundaries, or
-cross-feature behavior.
+Search `MISTAKES.md` selectively when a relevant lesson may apply. Add an entry only for a reusable lesson, recording what happened, the root cause, and prevention.
 
-For a confirmed quick fix:
+## Documentation
 
-- make the smallest safe change and avoid unrelated refactoring, cleanup, or
-  abstraction work;
-- investigate only enough to establish the cause, affected code, and exact edit
-  safely;
-- use code inspection and the narrowest useful existing test when appropriate;
-- do not add tests solely for a trivial change unless they protect meaningful
-  behavior or a demonstrated regression;
-- do not automatically widen verification to feature suites, full repository
-  tests, typecheck, lint, production build, browser/manual verification, or
-  additional review agents;
-- do not turn a few-line low-risk fix into a broader validation or refactoring
-  exercise without a concrete reason.
+Implementation conforming to current architecture needs no architecture documentation update. Update current-state docs if they become incorrect; record durable architectural decisions and rejected alternatives in the affected architecture document. Do not update docs for implementation details that leave documented architecture true.
 
-A quick-fix request reduces process breadth, not correctness. If investigation
-shows that the change has broader risk or crosses an architectural or shared
-contract boundary, use the normal risk-proportionate verification policy
-instead and explain why the quick-fix path was not sufficient.
+## Windows verification
 
+On this Windows workspace, invoke Vite, Vitest, or esbuild commands (including npm test, npm run test:watch, npm run dev, and npm run build) directly in the approved host/escalated context. The Windows sandbox blocks esbuild child-process launch with `spawn EPERM` before checks start. Keep verification scoped to the requested change.
 
-## Repository workflow
+## Unrelated failures
 
+Do not investigate or fix unrelated failures, warnings, formatting issues, or feature problems found during verification. Briefly report demonstrably unrelated failures and continue the requested scope when possible. Do not call something pre-existing unless established.
 
-### Windows verification commands
+## RepoWise hooks
 
-On this Windows workspace, run commands that invoke Vite, Vitest, or esbuild
-(including npm test, npm run test:watch, npm run dev, and npm run build)
-directly in the approved host/escalated context. The Windows sandbox blocks
-esbuild's child-process launch with `spawn EPERM` before tests or builds start.
-For Codex exec_command, use `sandbox_permissions: "require_escalated"` on
-the first invocation and keep verification scoped to the requested change.
+`.codex/hooks.json` is the active lean RepoWise configuration. The previous full-refresh configuration is saved in `.codex/hooks.repowise-full.json`; restore full behavior by replacing `hooks.json` with its contents. The RepoWise MCP configuration remains enabled.
 
-### Implementation delivery
+## Implementation delivery
 
-For a completed implementation or change task, verification is followed by
-the repository handoff by default:
-
-- commit all in-scope changes on the current branch;
-- push the current branch to its configured upstream;
-- run state-changing Git commands (`git add`, `git commit`, and `git push`)
-  directly in the host/escalated context; do not first attempt them in the
-  sandbox, where the repository's Git metadata is read-only;
-- report the commit SHA, push result, and any residual verification failure.
-
-Do not stop at an uncommitted worktree or local-only commit, and do not ask
-whether to commit or push unless the user explicitly opts out or the required
-Git operation encounters an actual authentication or authorization failure.
-
-### RepoWise hooks (Codex-specific)
-
-`.codex/hooks.json` is the active lean RepoWise configuration. The previous
-full-refresh configuration is saved in `.codex/hooks.repowise-full.json`.
-Restore full behavior by replacing `hooks.json` with the contents of
-`hooks.repowise-full.json`. The RepoWise MCP configuration remains enabled.
-
-### Unrelated failures
-
-Do not investigate or fix unrelated failures, warnings, formatting issues, or
-other feature problems merely because verification finds them. If a failure is
-demonstrably unrelated, report it briefly, leave it unchanged, and continue
-the requested scope when possible. Do not call something "pre-existing"
-unless that can actually be established. A feature-local task must not become
-sibling-feature discovery or refactoring just because broader verification
-found an unrelated issue.
-
-
-### Discovery and documentation
-
-- Do not load large generated, static, or data files merely for discovery.
-- Prefer controllers, adapters, stores, components, and relevant tests as
-  discovery anchors.
-- Do not scan sibling features for examples unless the task crosses feature
-  boundaries.
-- Stop discovery once enough context exists to implement the requested change.
-
-Implementation does not automatically require architecture documentation:
-
-- implementation conforms to existing architecture -> code only;
-- documented current-state architecture becomes incorrect -> update the
-  current architecture documentation;
-- a durable architectural choice is made -> record the rule and its rejected
-  alternative in the affected architecture document, in the same change.
-
-Do not update architecture docs merely because implementation details moved,
-were renamed, or presentation changed when the documented architecture
-remains true.
+After verification and primary review, the designated agent commits all in-scope changes on the current branch and pushes that branch to its configured upstream by default. Run `git add`, `git commit`, and `git push` directly in the host/escalated context; do not first try state-changing Git commands in the sandbox, where repository metadata is read-only. Do not stop at an uncommitted worktree or local-only commit, and do not ask whether to commit or push unless the user explicitly opts out or the required Git operation encounters an actual authentication or authorization failure. Report the commit SHA, push result, and any residual verification failure.
 
