@@ -4,6 +4,7 @@ import type { GanCubeMove } from "gan-web-bluetooth";
 import type { MacPrompt } from "../infrastructure/bluetooth/smartCube";
 import { type SolveStep } from "../cube/analysis";
 import type { F2lPosition } from "../cube/f2lCases";
+import { f2lSlotsForCrossFace } from "../cube/moves";
 import { f2lTrainingCatalogue, type F2lTrainingLibrary } from "../cube/f2lTrainingCases";
 import {
   lastLayerCaseIds,
@@ -539,13 +540,21 @@ export class Controller {
     this.setArea("training");
     this.training.setF2lLibrary(library);
   }
-  practiceSolveStep(solve: Solve, step: SolveStep): Promise<void> {
+  practiceSolveStep(solve: Solve, step: SolveStep, pair?: { slot: string }): Promise<void> {
     const current = this.sessions.get().solves.find(candidate => candidate.id === solve.id) ?? solve;
     if (!isUsableCfopAnalysis(current)) return Promise.resolve();
-    const effectiveStep = effectiveCfopAnalysis(current)?.steps.find(candidate => candidate.name === step.name);
+    const analysis = effectiveCfopAnalysis(current);
+    const effectiveStep = analysis?.steps.find(candidate => candidate.name === step.name);
     if (!effectiveStep) return Promise.resolve();
+    if (pair && (!effectiveStep.name.startsWith("F2L") || effectiveStep.skipped || !effectiveStep.slot ||
+      effectiveStep.toMove <= effectiveStep.fromMove || !analysis ||
+      !f2lSlotsForCrossFace(analysis.crossFace).some((candidate) => candidate.name === pair.slot))) return Promise.resolve();
     this.setArea("training");
-    return this.training.practiceSolveStep(solveForCfopInterpretation(current), effectiveStep);
+    return this.training.practiceSolveStep(
+      solveForCfopInterpretation(current),
+      effectiveStep,
+      pair,
+    );
   }
   setTrainingMode(mode: TrainingMode): Promise<void> { return this.training.setTrainingMode(mode); }
   againTraining(): void { this.training.againTraining(); }

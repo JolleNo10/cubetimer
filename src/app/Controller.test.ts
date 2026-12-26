@@ -6,6 +6,7 @@ import {
   f2lTrainingGrip, referenceExecutionSignature
 } from "../cube/f2lTraining";
 import { F2L_TRAINING_CATALOGUES } from "../cube/f2lTrainingCases";
+import { f2lSlotsForCrossFace } from "../cube/moves";
 import { buildLastLayerCatalogueTarget, isLastLayerTrainingComplete, lastLayerCaseIds } from "../cube/lastLayerTraining";
 import { CubeModel, patternToFacelets } from "../cube/model";
 import { invert, reorientMove } from "../cube/orientation";
@@ -1745,6 +1746,33 @@ it("rejects untrusted solve-specific Training before changing area or delegating
   expect(practice).not.toHaveBeenCalled();
   await controller.practiceSolveStep({ ...solveFor("A"), analysis: trusted }, trusted.steps[5]);
   expect(practice).toHaveBeenCalledOnce(); expect(controller.snapshot().area).toBe("training");
+});
+
+it("passes a selected F2L preview slot after re-resolving the trusted solve step", async () => {
+  const target = buildF2lCatalogueTarget(kpuzzle, BASIC_CASES[0]);
+  const solution = await solver.algBetween(target.pattern, kpuzzle.defaultPattern());
+  const moves = Array.from(solution.childAlgNodes()).map((node) => node.toString());
+  const recordedMoves = moves.map((move, index) => ({ move, t: (index + 1) * 100 }));
+  const analysis = analyseSolve(target.pattern, recordedMoves)!;
+  analysis.quality = { status: "trusted", issues: [] };
+  const step = analysis.steps.find((candidate) => candidate.name.startsWith("F2L") && !candidate.skipped && candidate.slot);
+  expect(step).toBeDefined();
+  const solve = {
+    ...solveFor("A"),
+    scrambledFacelets: patternToFacelets(target.pattern),
+    moves: recordedMoves,
+    analysis,
+  } as Solve;
+  const controller = readyController([session("A")], "A", [solve]);
+  const practice = vi.spyOn(controller.training, "practiceSolveStep").mockResolvedValue();
+  const selectedSlot = f2lSlotsForCrossFace(analysis.crossFace).find((slot) => slot.name !== step!.slot)!.name;
+
+  await controller.practiceSolveStep(solve, step!, { slot: selectedSlot });
+
+  expect(practice).toHaveBeenCalledOnce();
+  expect(practice.mock.calls[0][1]).toMatchObject({ name: step!.name, slot: step!.slot });
+  expect(practice.mock.calls[0][2]).toEqual({ slot: selectedSlot });
+  expect(controller.snapshot().area).toBe("training");
 });
 
 

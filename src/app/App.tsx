@@ -348,11 +348,11 @@ export function App() {
     solve={state.solves.find(solve => solve.id === replaySolve.id) ?? replaySolve}
     initialView={replayInitialView ?? undefined}
     onClose={() => { setReplaySolve(null); setReplayInitialView(null); }}
-    onTrainStep={replayOrigin === "timer" ? (step, view) => {
+    onTrainStep={replayOrigin === "timer" ? (step, view, pair) => {
       setTrainingReturnView({ kind: "replay", solveId: replaySolve.id, replay: view });
       setReplayInitialView(null);
       setResumeTimerAfterTrainingReview(false);
-      void controller.practiceSolveStep(replaySolve, step);
+      void controller.practiceSolveStep(replaySolve, step, pair);
       setReplaySolve(null);
       setResultSolveId(null);
     } : undefined}

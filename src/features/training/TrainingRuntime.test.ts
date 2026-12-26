@@ -2,6 +2,7 @@ import { Alg } from "cubing/alg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SolveStep } from "../../cube/analysis";
 import { F2L_POSITIONS } from "../../cube/f2lCases";
+import { f2lSlotsForCrossFace } from "../../cube/moves";
 import type { F2lTrainingTargetInfo } from "../../cube/f2lTraining";
 import {
   buildF2lCatalogueTarget,
@@ -14,6 +15,7 @@ import { F2L_TRAINING_CATALOGUES, findF2lTrainingCase } from "../../cube/f2lTrai
 import { buildLastLayerCatalogueTarget, lastLayerCaseIds, lastLayerTrainingVariants } from "../../cube/lastLayerTraining";
 import { CubeModel, patternToFacelets } from "../../cube/model";
 import { get3x3x3 } from "../../cube/puzzle";
+import { describeGrip } from "../../cube/orientation";
 import { lastLayerCornersPermuted, lastLayerEdges, reframe, withCentresHome } from "../../cube/recognise";
 import * as solver from "../../cube/solver";
 import { cubeMove, handAlgorithm } from "../../cube/frames";
@@ -483,6 +485,41 @@ describe("TrainingRuntime F2L setup and retry", () => {
     expect(runtime.state.get().displayFacelets).toBe(
       patternToFacelets(exact.pattern),
     );
+  });
+  it("trains the selected alternative slot from the original step-start state", async () => {
+    const selected = buildF2lCatalogueTarget(kpuzzle, BASIC_CASES[0]);
+    const execution = f2lCubeAlgorithm(BASIC_CASES[0].algorithms[selected.info.position][0], f2lTrainingGrip(selected.info)).split(" ");
+    const solve = {
+      ...solveFor("alternative-pair"),
+      scrambledFacelets: patternToFacelets(selected.pattern),
+      moves: execution.map((move, index) => ({ move, t: (index + 1) * 100 })),
+      gripTrack: `|${execution.map(() => describeGrip(selected.info.trainingRotation.orientation)).join("")}`,
+      analysis: { crossFace: selected.info.crossFace },
+    } as unknown as Solve;
+    const recordedSlot = f2lSlotsForCrossFace(selected.info.crossFace)
+      .find((slot) => slot.name !== selected.info.slot)!.name;
+    const step = {
+      name: "F2L Slot 1",
+      slot: recordedSlot,
+      skipped: false,
+      fromMove: 0,
+      toMove: execution.length,
+    } as SolveStep;
+    const runtime = createRuntime(new CubeModel(kpuzzle));
+    configureInputs(runtime, (state) => ({ ...state, virtualCube: true }));
+    await runtime.setTrainingMode("virtual");
+
+    await runtime.practiceSolveStep(solve, step, { slot: selected.info.slot });
+
+    const target = runtime.state.get().target;
+    expect(target).toMatchObject({
+      family: "f2l",
+      slot: selected.info.slot,
+      position: selected.info.position,
+      trainingRotation: selected.info.trainingRotation,
+      origin: { kind: "solve-step", solveId: solve.id, stepName: "F2L Slot 1", slot: selected.info.slot },
+    });
+    expect(runtime.state.get().displayFacelets).toBe(patternToFacelets(selected.pattern));
   });
   it("rebuilds standard setup from the current F2L-complete base", async () => {
     globalThis.requestAnimationFrame = (() => 1) as typeof requestAnimationFrame;

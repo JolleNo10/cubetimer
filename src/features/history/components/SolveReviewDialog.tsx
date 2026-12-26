@@ -8,6 +8,7 @@ import { TwistyPlayer } from "cubing/twisty";
 import { reorientMove, rotationForCrossFace, rotationTokensBetween } from "../../../cube/orientation";
 import { decodeGripTrack, rewriteWithRotations } from "../../../cube/gripTrack";
 import {
+  canPracticeF2lStep,
   DetailedStepBreakdown,
   canPracticeTrainingStep,
   stepAt,
@@ -47,7 +48,7 @@ export type ReplayViewState = {
 };
 
 /** An alternative being shown, and where the replay was when it was asked for. */
-type Preview = ReviewPreview & { returnIndex: number };
+type Preview = ReviewPreview & { returnIndex: number; returnSpeed: number };
 
 /**
  * Review of a recorded solve: a move-by-move replay at the speed it was actually turned,
@@ -68,7 +69,7 @@ export function SolveReviewDialog({
 }: {
   solve: Solve;
   onClose: () => void;
-  onTrainStep?: (step: SolveStep, view: ReplayViewState) => void;
+  onTrainStep?: (step: SolveStep, view: ReplayViewState, pair?: { slot: string }) => void;
   initialView?: ReplayViewState;
   correctionPreview?: { analysis: SolveAnalysis; onApply: () => Promise<boolean> };
   inline?: boolean;
@@ -310,12 +311,17 @@ export function SolveReviewDialog({
     setIndex(0);
     // On a phone the cube is above the review; bring it back into view.
     hostRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
-    setPreview((current) => ({ ...alternative, returnIndex: current ? current.returnIndex : appliedRef.current }));
-  }, []);
+    setPreview((current) => ({
+      ...alternative,
+      returnIndex: current ? current.returnIndex : appliedRef.current,
+      returnSpeed: current ? current.returnSpeed : speed,
+    }));
+  }, [speed]);
 
   const endPreview = useCallback((returnTo?: number) => {
     if (!preview) return;
     setPlaying(false);
+    setSpeed(preview.returnSpeed);
     restoreRef.current = returnTo ?? preview.returnIndex;
     setPreview(null);
   }, [preview]);
@@ -446,6 +452,15 @@ export function SolveReviewDialog({
               <span>{preview.label}</span>
               <span className="dim">move {index} / {actions.length}</span>
               <span className="grow" />
+              {!correctionPreview && canInterpret && currentStep && onTrainStep && canPracticeF2lStep(currentStep)
+                && preview.focusSlot ? (
+                <button type="button" className="ghost small" onClick={() => {
+                  setPlaying(false);
+                  onTrainStep(currentStep, { index: preview.returnIndex, speed: preview.returnSpeed }, {
+                    slot: preview.focusSlot!,
+                  });
+                }}>Train this F2L</button>
+              ) : null}
               <button type="button" className="ghost small" onClick={() => endPreview()}>Back to your solve</button>
             </div>
           ) : (

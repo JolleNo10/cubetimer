@@ -498,9 +498,14 @@ export class TrainingRuntime {
     this.state.update((s) => ({ ...s, family: "f2l", f2lSelection: { ...s.f2lSelection, library: selectedLibrary } }));
   }
 
-  async practiceSolveStep(solve: Solve, step: SolveStep): Promise<void> {
+  async practiceSolveStep(
+    solve: Solve,
+    step: SolveStep,
+    pair?: { slot: string },
+  ): Promise<void> {
     this.setTrainingActivity("single");
     if (!this.#model) return;
+    if (pair && !step.name.startsWith("F2L")) return;
     this.#f2lCase = null;
     try {
       if (step.name === "OLL" || step.name === "PLL") {
@@ -508,7 +513,12 @@ export class TrainingRuntime {
         await this.#prepareTarget(buildExactLastLayerTarget(this.#model.kpuzzle, solve, step));
       } else {
         this.setTrainingFamily("f2l");
-        await this.#prepareTarget(buildExactF2lTarget(this.#model.kpuzzle, solve, step));
+        const target = buildExactF2lTarget(
+          this.#model.kpuzzle,
+          solve,
+          pair ? { ...step, slot: pair.slot } : step,
+        );
+        await this.#prepareTarget(target);
       }
     } catch (error) {
       this.#dependencies.reportError(String(error));

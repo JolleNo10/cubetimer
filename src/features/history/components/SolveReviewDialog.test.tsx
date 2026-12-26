@@ -234,6 +234,46 @@ describe("Replay instruction cursor", () => {
     expect(onTrainStep).toHaveBeenCalledWith(expect.objectContaining({ name: "OLL" }), { index: 1, speed: 0.5 });
   });
 
+  it("trains the selected preview pair and preserves the original replay return view", () => {
+    const { render, replaceSolve, selectedSolve, onTrainStep } = fixture(undefined, true);
+    const analysis = selectedSolve.analysis!;
+    const f2l = { ...step("F2L Slot 1", 1, 2), slot: "FR", case: "F2L 9" };
+    replaceSolve({ ...selectedSolve, analysis: { ...analysis, steps: [step("Cross", 0, 1), f2l] } });
+    let view = render();
+    view.input("Playback speed").onChange({ target: { value: "0.5" } });
+    view.input("Move position").onChange({ target: { value: "2" } });
+    view = render();
+    view.panel!.onPreview({ label: "Back Right pair (F2L 7)", fromMove: 1, cubeMoves: ["U"], alg: "U", focusSlot: "BR" });
+    view = render();
+    view.input("Playback speed").onChange({ target: { value: "2" } });
+    view = render();
+
+    view.button("Train this F2L").onClick();
+
+    expect(onTrainStep).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "F2L Slot 1", slot: "FR" }),
+      { index: 2, speed: 0.5 },
+      { slot: "BR" },
+    );
+  });
+
+  it("does not offer F2L training for previews without a selected pair", () => {
+    const { render, replaceSolve, selectedSolve } = fixture(undefined, true);
+    const analysis = selectedSolve.analysis!;
+    const f2l = { ...step("F2L Slot 1", 1, 2), slot: "FR", case: "F2L 9" };
+    replaceSolve({ ...selectedSolve, analysis: { ...analysis, steps: [step("Cross", 0, 1), f2l] } });
+    let view = render();
+    view.panel!.onPreview({ label: "General alternative", fromMove: 1, cubeMoves: ["U"], alg: "U" });
+    view = render();
+    expect(view.labels).not.toContain("Train this F2L");
+    expect(view.labels).toContain("Back to your solve");
+    view.input("Playback speed").onChange({ target: { value: "2" } });
+    view = render();
+    view.button("Back to your solve").onClick();
+    view = render();
+    expect(view.input("Playback speed").value).toBe(1);
+  });
+
   it("restores cursor/speed paused, and keeps recorded playback advancing the same instruction", () => {
     const { render } = fixture({ index: 2, speed: 2 }); render(); let view = render();
     expect(view.sequence.currentIndex).toBe(2);
