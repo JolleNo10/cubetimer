@@ -1,0 +1,24 @@
+.goal-progress {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--accent) 4%, var(--panel-2));
+}
+.goal-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.goal-progress-head h3 { margin: 0; font-size: 14px; }
+.goal-progress-head p, .goal-progress-help, .goal-progress-message { margin: 3px 0 0; color: var(--text-faint); font-size: 11px; line-height: 1.4; }
+.goal-progress-editor { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; }
+.goal-progress-editor input { width: 76px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: 600 14px var(--mono); font-variant-numeric: tabular-nums; }
+.goal-progress-editor button { padding: 6px 10px; }
+.goal-progress-help { margin-top: 8px; }
+.goal-progress-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.goal-progress-metrics > div { min-width: 0; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); }
+.goal-progress-metrics span, .goal-progress-metrics small { display: block; color: var(--text-faint); font-size: 10px; }
+.goal-progress-metrics strong { display: block; margin: 4px 0 2px; overflow: hidden; color: var(--text); font: 600 17px var(--mono); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.goal-progress-metrics small { line-height: 1.35; }
+.goal-progress-message { color: var(--accent); }
+@media (max-width: 680px) {
+  .goal-progress-head { align-items: flex-start; flex-direction: column; gap: 9px; }
+  .goal-progress-editor { width: 100%; flex-wrap: wrap; }
+  .goal-progress-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

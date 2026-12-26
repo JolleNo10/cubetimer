@@ -1,0 +1,32 @@
+.practice-plan {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%);
+}
+.practice-plan-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.practice-plan-head h2 { margin: .1rem 0 .35rem; font-size: 1.25rem; }
+.practice-plan-head p:not(.eyebrow), .practice-plan-copy p, .practice-plan-note { margin: .25rem 0; color: var(--text-dim); font-size: .88rem; }
+.practice-plan .eyebrow { margin: 0; color: var(--accent); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.practice-budget { display: flex; flex-wrap: wrap; gap: .35rem; }
+.practice-budget button { min-height: 2.35rem; padding: .4rem .7rem; border: 1px solid var(--border-strong); border-radius: .6rem; background: transparent; color: var(--text); }
+.practice-budget button.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.practice-plan-list { display: grid; gap: .6rem; margin: 1rem 0 .7rem; padding: 0; list-style: none; }
+.practice-plan-list li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .75rem; border: 1px solid var(--border); border-radius: .75rem; background: color-mix(in srgb, var(--panel) 45%, transparent); }
+.practice-plan-rank { display: grid; width: 1.8rem; height: 1.8rem; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 17%, transparent); font-weight: 700; }
+.practice-plan-copy h3 { margin: 0; font-size: .95rem; }
+.practice-plan-copy small { display: block; margin-top: .3rem; color: var(--text-dim); font-size: .76rem; }
+.practice-plan-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+.practice-plan-actions button { min-height: 2.3rem; }
+.practice-plan-schedule { display: flex; flex-wrap: wrap; gap: .5rem; }
+.practice-plan-schedule span { flex: 1 1 9rem; padding: .65rem .75rem; border-radius: .65rem; background: color-mix(in srgb, var(--panel) 65%, transparent); font-size: .83rem; }
+.practice-plan-schedule strong { display: block; font-size: 1rem; }
+.practice-plan-note { margin-top: .65rem; font-size: .77rem; }
+.practice-plan-empty { margin-top: .8rem; padding: .85rem; border-radius: .7rem; background: color-mix(in srgb, var(--panel) 65%, transparent); }
+.practice-plan-empty h3 { margin: 0; font-size: .95rem; }
+.practice-plan-empty p { color: var(--text-dim); font-size: .85rem; }
+@media (max-width: 680px) {
+  .practice-plan-head { flex-direction: column; }
+  .practice-plan-list li { grid-template-columns: 1.8rem minmax(0, 1fr); }
+  .practice-plan-actions { grid-column: 2; justify-content: flex-start; }
+}

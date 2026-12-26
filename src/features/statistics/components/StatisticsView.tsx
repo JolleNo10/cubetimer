@@ -23,6 +23,10 @@ import { ChartWindowSelect, Delta, DeltaCard, SegmentedControl, SplitBar, StatCa
 import { statisticsActivationProps } from "./statisticsInteraction";
 import type { TrainingFamily } from "../../training/TrainingRuntime";
 import type { StepName } from "../../../cube/analysis";
+import { GoalProgress } from "./GoalProgress";
+import { PracticePlan } from "./PracticePlan";
+
+export type RememberedStatisticsScope = { currentEvent: EventId; event: EventId; sessionId: string | null };
 
 type ChartSeries = ReturnType<typeof chartWindowSeries>;
 type SessionNames = ReadonlyMap<string, string>;
@@ -112,10 +116,12 @@ type TabProps = {
   scopeLabel: string; sessionNames?: SessionNames; onOpenSolveId: (solveId: string) => void;
 };
 
-export function StatisticsOverview({ model, series, chartWindow, onChartWindowChange, scopeLabel, sessionNames, onOpenSolveId, onSelectSession, onOpenSolves }: TabProps & { onSelectSession: (id: string) => void; onOpenSolves?: () => void }) {
+export function StatisticsOverview({ model, series, chartWindow, onChartWindowChange, scopeLabel, sessionNames, onOpenSolveId, onSelectSession, onOpenSolves, onTrainCase }: TabProps & { onSelectSession: (id: string) => void; onOpenSolves?: () => void; onTrainCase: (family: TrainingFamily, caseId: string) => void }) {
   const [chart, setChart] = useState<"times" | "averages">("times");
   return <>
     <StatisticsOverviewSummary model={model} onOpenSolves={onOpenSolves} />
+    <GoalProgress model={model} />
+    <PracticePlan model={model} onTrainCase={onTrainCase} onOpenSolve={onOpenSolveId} />
     <StatisticsRecentForm model={model} />
     <StatsSection id="progress" title="Progress" className="trend-section"
       description={`${chart === "times" ? "Singles with Ao5/Ao12" : "Actual Ao5–Ao100 windows"} · ${chartWindow === "all" ? "all" : `last ${chartWindow}`} counted solves · select a point to review its solve`}
@@ -182,7 +188,7 @@ export function StatisticsNavigation({ view, onSelect }: { view: StatisticsSubvi
   return <nav className="statistics-navigation" aria-label="Statistics views">{STATISTICS_VIEWS.map((item) => <button key={item} className="ghost" aria-pressed={view === item} onClick={() => onSelect(item)}>{item}</button>)}</nav>;
 }
 
-export function StatisticsView({ currentEvent, activeSessionId, onReplay, onTrainCase, onPracticePair, onScopeChange, onSolveAgain, view, onViewChange, onAttemptCorrection }: {
+export function StatisticsView({ currentEvent, activeSessionId, onReplay, onTrainCase, onPracticePair, onScopeChange, onSolveAgain, view, onViewChange, onAttemptCorrection, scopeRef }: {
   currentEvent: EventId; activeSessionId: string | null;
   onReplay: (solve: Solve) => void;
   onSolveAgain: (solve: Solve) => void;
@@ -192,12 +198,13 @@ export function StatisticsView({ currentEvent, activeSessionId, onReplay, onTrai
   onTrainCase: (family: TrainingFamily, caseId: string) => void;
   onPracticePair?: (solve: Solve, stepName: StepName) => void;
   onScopeChange: (solveIds: readonly string[]) => void;
+  scopeRef?: { current: RememberedStatisticsScope | null };
 }) {
   const controller = useController();
   const { slowSolveThreshold, slowSolveHandling } = useSettings();
   const [snapshot, setSnapshot] = useState<StatisticsSnapshot | null>(null);
-  const [event, setEvent] = useState<EventId>(currentEvent || DEFAULT_EVENT_ID);
-  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [event, setEvent] = useState<EventId>(() => scopeRef?.current?.currentEvent === currentEvent ? scopeRef.current.event : currentEvent || DEFAULT_EVENT_ID);
+  const [sessionId, setSessionId] = useState<string | null>(() => scopeRef?.current?.currentEvent === currentEvent ? scopeRef.current.sessionId : null);
   const [chartWindow, setChartWindow] = useState<ChartWindow>(100);
   const [refreshToken, setRefreshToken] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -224,7 +231,7 @@ export function StatisticsView({ currentEvent, activeSessionId, onReplay, onTrai
 
   useEffect(() => {
     if (!snapshot) return;
-    const resolvedEvent = eventOptions.includes(event) ? event : eventOptions[0] ?? currentEvent ?? DEFAULT_EVENT_ID;
+    const resolvedEvent = eventOptions.includes(event) ? event : eventOptions.includes(currentEvent) ? currentEvent : eventOptions[0] ?? currentEvent ?? DEFAULT_EVENT_ID;
     setEvent(resolvedEvent);
     setSessionId((current) => {
       const selected = snapshot.sessions.find((session) => session.id === current);
@@ -238,6 +245,10 @@ export function StatisticsView({ currentEvent, activeSessionId, onReplay, onTrai
     const safeSessionId = matching ? sessionId : null;
     return deriveStatistics({ ...snapshot, solves: applySolveThreshold(snapshot.solves, { slowSolveThreshold, slowSolveHandling }) }, { event, sessionId: safeSessionId }, activeSessionId);
   }, [event, sessionId, snapshot, activeSessionId, slowSolveThreshold, slowSolveHandling]);
+
+  useEffect(() => {
+    if (model && scopeRef && eventOptions.includes(model.event)) scopeRef.current = { currentEvent, event: model.event, sessionId: model.sessionId };
+  }, [model, currentEvent, scopeRef, eventOptions]);
 
   const refresh = useCallback(() => setRefreshToken((token) => token + 1), []);
   useEffect(() => {
@@ -283,13 +294,14 @@ export function StatisticsView({ currentEvent, activeSessionId, onReplay, onTrai
         <>
           {model.ignoredSolveCount ? <div className="notice">{model.ignoredSolveCount} solve{model.ignoredSolveCount === 1 ? "" : "s"} could not be assigned to a known Session and {model.ignoredSolveCount === 1 ? "was" : "were"} omitted.</div> : null}
           {!model.eventSessions.length ? <div className="empty">No Sessions exist for this event.</div> : null}
-          {view === "Overview" ? <StatisticsOverview {...tabProps} onSelectSession={setSessionId} onOpenSolves={() => onViewChange("Solves")} /> : null}
+          {view === "Overview" ? <StatisticsOverview {...tabProps} onSelectSession={setSessionId} onTrainCase={onTrainCase} onOpenSolves={() => onViewChange("Solves")} /> : null}
           {view === "Solves" ? <StatisticsRecords key={`records:${model.event}:${model.sessionId ?? "all"}`} model={model} onOpenSolve={setDetailSolve} /> : null}
           {view === "CFOP" ? <StatisticsCfop {...tabProps} onOpenSolve={setDetailSolve} /> : null}
           {view === "Cases" ? <StatisticsAnalysisTables key={`analysis:${model.event}:${model.sessionId ?? "all"}`} model={model} onOpenSolve={setDetailSolve} onTrainCase={onTrainCase} onPracticePair={onPracticePair} /> : null}
         </>
       ) : null}
       {detailSolve && model?.scopeSolves.some((solve) => solve.id === detailSolve.id) ? <StatisticsSolveDetail solve={detailSolve} solves={model.scopeSolves} session={model.eventSessions.find((session) => session.id === detailSolve.sessionId)} onClose={() => setDetailSolve(null)} onReplay={onReplay}
+        onPracticeStep={onPracticePair ? step => onPracticePair(detailSolve, step.name) : undefined}
         onSolveAgain={() => onSolveAgain(detailSolve)}
         onAttemptCorrection={onAttemptCorrection ? () => onAttemptCorrection(detailSolve, () => setRefreshToken(value => value + 1)) : undefined}
         onUndoCorrection={async () => {

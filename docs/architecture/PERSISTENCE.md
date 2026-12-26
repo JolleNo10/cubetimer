@@ -592,6 +592,14 @@ span Sessions because they are descriptive medians, not averages.
 Overview, Solves, CFOP, and Cases navigation is local React presentation state.
 Chart windows affect visible charts only, not rankings or summaries.
 
+Statistics Overview's configurable solve-time goal is a browser-local preference
+keyed by EventId. It is deliberately excluded from Settings and JSON backup/import;
+unavailable browser storage falls back to an in-view default. Goal hit rates use the
+active Statistics scope and compare the latest counted window only when a preceding
+window of the same size exists. Overview practice recommendations are derived from
+that same scoped analysis. Loading a recommendation applies a catalogue-validated
+weighted Drill through Controller; the user explicitly starts the drill in Training.
+
 Solve-result comparison uses prior compatible solves from the same `sessionId`, rather than attempting to recover event compatibility from a duplicated field on each Solve.
 
 Historical Statistics presentation may edit/delete a known Solve through

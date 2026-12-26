@@ -9,7 +9,7 @@ import { NextScramblePreview } from "../features/timer/components/NextScramblePr
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SolveList } from "../features/history/components/SolveList";
 import { SolveResult } from "../features/history/components/SolveResult";
-import { StatisticsView, type StatisticsSubview } from "../features/statistics/components/StatisticsView";
+import { StatisticsView, type RememberedStatisticsScope, type StatisticsSubview } from "../features/statistics/components/StatisticsView";
 import { StatsPanel } from "../features/statistics/components/StatsPanel";
 import { TimerDisplay } from "../features/timer/components/TimerDisplay";
 import { Training } from "../features/training/components/Training";
@@ -34,6 +34,7 @@ export function App() {
   const controller = useController();
   const state = { ...useAppState(), ...useSessionState(), settings: useSettings() };
   const [statisticsView, setStatisticsView] = useState<StatisticsSubview>("Overview");
+  const statisticsScopeRef = useRef<RememberedStatisticsScope | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [connectionOpen, setConnectionOpen] = useState(false);
   const [replaySolve, setReplaySolve] = useState<Solve | null>(null);
@@ -367,7 +368,7 @@ export function App() {
       />
 
       {state.area === "training" ? <Training /> : state.area === "statistics" ? (
-        <StatisticsView view={statisticsView} onViewChange={setStatisticsView} onAttemptCorrection={attemptCorrection} onSolveAgain={solveAgainFromStatistics} currentEvent={state.sessions.find((session) => session.id === state.sessionId)?.event ?? DEFAULT_EVENT_ID} activeSessionId={state.sessionId} onReplay={openStatisticsReplay} onTrainCase={trainStatisticsCase} onPracticePair={practiceStatisticsPair} onScopeChange={statisticsScopeChanged} />
+        <StatisticsView view={statisticsView} onViewChange={setStatisticsView} scopeRef={statisticsScopeRef} onAttemptCorrection={attemptCorrection} onSolveAgain={solveAgainFromStatistics} currentEvent={state.sessions.find((session) => session.id === state.sessionId)?.event ?? DEFAULT_EVENT_ID} activeSessionId={state.sessionId} onReplay={openStatisticsReplay} onTrainCase={trainStatisticsCase} onPracticePair={practiceStatisticsPair} onScopeChange={statisticsScopeChanged} />
       ) : <div className="app-body">
         <div className="column left">
           <SolveList

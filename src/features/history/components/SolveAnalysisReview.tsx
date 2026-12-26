@@ -7,6 +7,7 @@ import type { Solve } from "../../../app/types";
 import { DetailedStepBreakdown } from "./StepBreakdown";
 import { ResultCharts } from "./resultCharts/ResultCharts";
 import { useResultHistory } from "./resultCharts/useResultHistory";
+import { SolveCoachingInsight } from "./SolveCoachingInsight";
 
 /** Shared analytical presentation; callers own navigation and mutation actions. */
 export function SolveAnalysisReview({ solve, solves, analysis: suppliedAnalysis, onPracticeStep }: {
@@ -37,6 +38,8 @@ export function SolveAnalysisReview({ solve, solves, analysis: suppliedAnalysis,
           comparison={history.comparison} caseSpread={history.spread} slim />
       </div>
     </div>
+    {isUsableCfopAnalysis(solve) ? <SolveCoachingInsight steps={analysis.steps} comparison={history.comparison} loading={history.loading}
+      onPracticeStep={onPracticeStep} /> : null}
     <p className="result-note">{RECOGNITION_NOTE}</p>
   </>;
 }

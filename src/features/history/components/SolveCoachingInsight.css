@@ -1,0 +1,21 @@
+.solve-coach {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel-2));
+}
+.solve-coach-copy { min-width: 0; }
+.solve-coach strong { font-size: 13px; }
+.solve-coach p { margin: 4px 0 0; color: var(--text-faint); font-size: 12px; line-height: 1.45; }
+.solve-coach .solve-coach-action { color: var(--text); }
+.solve-coach-muted { border-color: var(--border); background: var(--panel-2); }
+.solve-coach-muted p { margin-bottom: 0; }
+.solve-coach-button { flex: 0 0 auto; }
+@media (max-width: 520px) {
+  .solve-coach { align-items: flex-start; flex-direction: column; }
+}
