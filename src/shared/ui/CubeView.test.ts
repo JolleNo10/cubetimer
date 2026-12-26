@@ -17,6 +17,20 @@ const kpuzzle = await get3x3x3();
 const BASIC_CASES = F2L_TRAINING_CATALOGUES.basic.cases;
 
 describe("CubeView training orientation", () => {
+  it("offers gyro reset for gyro-following practice with a connected cube in virtual mode", () => {
+    const controller = new Controller(new CubeModel(kpuzzle));
+    const state = controller.snapshot();
+    const markup = renderToStaticMarkup(
+      createElement(ControllerContext.Provider, { value: controller }, createElement(CubeView, {
+        settings: { ...state.settings, visualization: "3D", useGyroscope: true },
+        facelets: state.cubeFacelets, gyroSupported: true, live: true, scramble: "",
+        followTrainingGrip: true, displaySource: "virtual", physicalSyncAvailable: true,
+      })),
+    );
+    expect(markup).toContain("Reset gyro");
+    expect(markup).toContain("Hold the cube with white on top and green in front");
+  });
+
   it("only includes and locks the instructional overlay for a supplied 3D guide move", () => {
     const controller = new Controller(new CubeModel(kpuzzle));
     const state = controller.snapshot();

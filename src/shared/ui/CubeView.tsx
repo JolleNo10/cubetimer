@@ -91,6 +91,8 @@ export function CubeView({
 
   const use3D = settings.visualization === "3D";
   const trainingGyro = followTrainingGrip && settings.useGyroscope && gyroSupported && !staticDisplay;
+  const trainingGyroReset = use3D && trainingGyro && Boolean(physicalSyncAvailable);
+  const showGyroReset = (gyroActive && gyroReady) || trainingGyroReset;
   const guiding = use3D && Boolean(guideMove);
   const [trainingHeld, setTrainingHeld] = useState<Orientation | null>(null);
 
@@ -319,11 +321,11 @@ export function CubeView({
   }, [controller, gyroActive]);
 
   useEffect(() => {
-    if (!showGyroInset) return;
+    if (!showGyroInset && !trainingGyroReset) return;
     return controller.onGyroReferenceChange(reason => {
       if (reason === "reset") showFeedback("Gyro orientation reset");
     });
-  }, [controller, showGyroInset]);
+  }, [controller, showGyroInset, trainingGyroReset]);
 
   if (settings.visualization === "off") return null;
 
@@ -344,12 +346,14 @@ export function CubeView({
       <div className="panel-head">
         <span className="panel-title">{live ? "Cube" : "Scramble preview"}</span>
         <div className="row">
-          {gyroActive && gyroReady ? (
+          {showGyroReset ? (
             <button
               className="ghost small"
               disabled={gyroResetDisabled}
               onClick={() => { if (!controller.resetGyro()) showFeedback("Gyro reset unavailable"); }}
-              title="Treat the cube's current position as level, with white on top and green in front. Shortcut: U×4 or U'×4 while scrambling, before turns start timing."
+              title={trainingGyroReset
+                ? "Hold the cube with white on top and green in front, then reset the gyro reference."
+                : "Treat the cube's current position as level, with white on top and green in front. Shortcut: U×4 or U'×4 while scrambling, before turns start timing."}
             >
               Reset gyro
             </button>
