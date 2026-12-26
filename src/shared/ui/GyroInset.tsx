@@ -1,31 +1,22 @@
 import { useEffect, useRef } from "react";
-import { TwistyPlayer } from "cubing/twisty";
 import type { KPattern } from "cubing/kpuzzle";
+import type { TwistyPlayer } from "cubing/twisty";
 import { useController } from "../../app/useController";
 import { solveAlg } from "../../cube/solver";
 import { normalize, relative, type Quat } from "../../util/quat";
-
-type PuzzleObject = Awaited<ReturnType<TwistyPlayer["experimentalCurrentThreeJSPuzzleObject"]>>;
+import { createStyledCubePlayer } from "./cubePlayer";
 
 /** Timer-only presentation: calibration always comes from LiveGrip via Controller. */
 export function GyroInset() {
   const controller = useController();
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const player = new TwistyPlayer({
-      puzzle: "3x3x3", visualization: "PG3D", background: "none",
-      controlPanel: "none", backView: "none", hintFacelets: "none",
-      experimentalDragInput: "none", experimentalSetupAnchor: "start",
-      cameraLatitude: 27, cameraLongitude: 32, tempoScale: 5, alg: "",
-    });
-    hostRef.current?.appendChild(player);
     let disposed = false;
     let revision = 0;
-    let bindingRevision = 0;
     let pending: string[] | null = null;
     let appended = 0;
     let target: Quat = { x: 0, y: 0, z: 0, w: 1 };
-    let object: PuzzleObject | null = null;
+    let object: Awaited<ReturnType<TwistyPlayer["experimentalCurrentThreeJSPuzzleObject"]>> | null = null;
     // One presentation home for this player, not a calibration reference. A rebound
     // object may already carry our gyro rotation, so never sample its home again.
     let home: Quat | null = null;
@@ -40,15 +31,13 @@ export function GyroInset() {
       else object.quaternion.slerp(goal, 0.35);
       for (const vantage of vantages) vantage.scheduleRender();
     };
-    const bindRenderTarget = async () => {
-      const binding = ++bindingRevision;
-      object = null;
-      const puzzle = await player.experimentalCurrentThreeJSPuzzleObject();
-      if (disposed || binding !== bindingRevision) return;
-      // The scene's vantages can be empty until its puzzle initializes, especially
-      // when this player remounts after a solve. Acquire them in that order.
-      const views = await player.experimentalCurrentVantages();
-      if (disposed || binding !== bindingRevision) return;
+    const host = hostRef.current;
+    if (!host) return;
+    const presentation = createStyledCubePlayer(host, {
+      hintFacelets: "none",
+      experimentalDragInput: "none",
+    }, ({ puzzle, vantages: views }) => {
+      if (disposed) return;
       if (!home) {
         const { x, y, z, w } = puzzle.quaternion;
         home = { x, y, z, w };
@@ -56,6 +45,11 @@ export function GyroInset() {
       object = puzzle;
       vantages = Array.from(views);
       render(true);
+    }, false);
+    const player = presentation.player;
+    const bindRenderTarget = () => {
+      object = null;
+      return presentation.refresh();
     };
     const resync = async (pattern: KPattern) => {
       const current = ++revision;
@@ -98,14 +92,13 @@ export function GyroInset() {
       render(true);
     });
     if (controller.pattern) sync(controller.pattern);
-    else void bindRenderTarget().catch(() => {});
+    else void bindRenderTarget();
     return () => {
       disposed = true;
       revision++;
-      bindingRevision++;
       offMove(); offPattern(); offGyro(); offReference();
-      player.remove();
+      presentation.dispose();
     };
   }, [controller]);
-  return <div ref={hostRef} className="gyro-inset" aria-label="Live gyro cube" />;
+  return <div ref={hostRef} className="cube-player-host gyro-inset" aria-label="Live gyro cube" />;
 }

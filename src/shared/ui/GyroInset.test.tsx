@@ -14,7 +14,7 @@ const f = vi.hoisted(() => ({
   players: [] as Array<{
     options: Record<string, unknown>; remove: ReturnType<typeof vi.fn>;
     experimentalAddMove: ReturnType<typeof vi.fn>; alg: string; setup: Alg;
-    object: { quaternion: Quaternion; scheduleRender: ReturnType<typeof vi.fn> };
+    object: { quaternion: Quaternion; scheduleRender: ReturnType<typeof vi.fn>; traverse: ReturnType<typeof vi.fn> };
     experimentalCurrentThreeJSPuzzleObject: ReturnType<typeof vi.fn>;
   }>,
   host: { appendChild: vi.fn() }, reuseObject: false, inheritRotation: false,
@@ -34,7 +34,7 @@ class Quaternion {
   slerp(q: Quat) { return this.copy(q); }
 }
 const home = normalize({ x: 0.1, y: 0, z: 0, w: 1 });
-function renderObject() { return { quaternion: new Quaternion().copy(home), scheduleRender: vi.fn() }; }
+function renderObject() { return { quaternion: new Quaternion().copy(home), scheduleRender: vi.fn(), traverse: vi.fn() }; }
 vi.mock("cubing/twisty", () => ({ TwistyPlayer: class {
   remove = vi.fn(); experimentalAddMove = vi.fn();
   alg = ""; setup = new Alg(""); object = renderObject(); objectReady = false;

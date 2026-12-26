@@ -51,6 +51,8 @@ vi.mock("react", async original => ({
 vi.mock("../../app/useController", () => ({ useController: () => fixture.controller }));
 vi.mock("cubing/twisty", () => ({ TwistyPlayer: class {
   remove = vi.fn(); experimentalAddMove = vi.fn();
+  experimentalCurrentThreeJSPuzzleObject = vi.fn(async () => ({ traverse() {} }));
+  experimentalCurrentVantages = vi.fn(async () => []);
   constructor(public options: Record<string, unknown>) { fixture.players.push(this); }
 } }));
 vi.mock("../../cube/solver", async () => {

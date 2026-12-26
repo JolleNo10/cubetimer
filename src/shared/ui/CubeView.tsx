@@ -26,6 +26,7 @@ import { reorientMoveGuide, type MoveGuide } from "../../cube/moveGuide";
 import { CubeMoveGuide } from "./CubeMoveGuide";
 import { orientFaceletsForDisplay } from "../../cube/frames";
 import { conjugate, multiply, normalize, type Quat } from "../../util/quat";
+import { createStyledCubePlayer } from "./cubePlayer";
 
 /** Rebuild the player's setup alg once the appended move list gets this long. */
 const COMPACT_AFTER_MOVES = 400;
@@ -143,22 +144,11 @@ export function CubeView({
     const host = hostRef.current;
     if (!host) return;
 
-    const player = new TwistyPlayer({
-      puzzle: "3x3x3",
-      visualization: "PG3D",
-      background: "none",
-      controlPanel: "none",
-      hintFacelets: "floating",
+    const presentation = createStyledCubePlayer(host, {
       experimentalStickeringMaskOrbits: trainingFocus ? trainingFocusMask(trainingFocus) : undefined,
-      backView: "none",
-      experimentalSetupAnchor: "start",
-      cameraLatitude: 27,
-      cameraLongitude: 32,
       experimentalDragInput: guiding ? "none" : "auto",
-      tempoScale: 5,
-      alg: "",
     });
-    host.appendChild(player);
+    const { player } = presentation;
     playerRef.current = player;
 
     setTrainingHeld(null);
@@ -224,6 +214,7 @@ export function CubeView({
         player.experimentalSetupAlg = tokens.length
           ? setup.concat(new Alg(tokens.join(" ")))
           : setup;
+        void presentation.refresh();
         appended = pendingMoves?.length ?? 0;
         for (const move of pendingMoves ?? []) player.experimentalAddMove(move, { cancel: false });
       } catch {
@@ -240,10 +231,11 @@ export function CubeView({
       else {
         player.experimentalSetupAlg = scramble;
         player.alg = "";
+        void presentation.refresh();
       }
       return () => {
         disposed = true;
-        player.remove();
+        presentation.dispose();
         playerRef.current = null;
       };
     }
@@ -332,12 +324,12 @@ export function CubeView({
 
     return () => {
       disposed = true;
+      presentation.dispose();
       offReference();
       offGrip();
       offTrainingGyro();
       offMove();
       offReset();
-      player.remove();
       playerRef.current = null;
     };
   }, [

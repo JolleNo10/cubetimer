@@ -17,7 +17,7 @@ const hooks = vi.hoisted(() => ({
   cursor: 0, slots: [] as unknown[], effects: [] as (() => void)[],
   cleanups: [] as (() => void)[],
   orbit: null as null | ((value: { latitude: number; longitude: number }) => void),
-  player: null as null | { moves: string[]; setup: string; alg: { toString(): string }; experimentalAddMove: ReturnType<typeof vi.fn>; jumpToEnd: ReturnType<typeof vi.fn> },
+  player: null as null | { moves: string[]; setup: string; alg: { toString(): string }; experimentalAddMove: ReturnType<typeof vi.fn>; jumpToEnd: ReturnType<typeof vi.fn>; experimentalCurrentThreeJSPuzzleObject: ReturnType<typeof vi.fn>; experimentalCurrentVantages: ReturnType<typeof vi.fn>; experimentalStickeringMaskOrbits: unknown },
 }));
 vi.mock("react", async original => {
   const memo = (make: () => unknown, deps: unknown[]) => {
@@ -61,11 +61,15 @@ vi.mock("cubing/twisty", () => ({ TwistyPlayer: class {
   experimentalAddMove = vi.fn((move: string) => this.moves.push(move));
   jumpToEnd = vi.fn();
   remove = vi.fn();
+  experimentalCurrentThreeJSPuzzleObject = vi.fn(async () => ({ traverse() {} }));
+  experimentalCurrentVantages = vi.fn(async () => []);
+  experimentalStickeringMaskOrbits: unknown;
   experimentalModel = { twistySceneModel: { orbitCoordinates: {
     addFreshListener: (listener: typeof hooks.orbit) => { hooks.orbit = listener; },
     removeFreshListener: vi.fn(),
   } } };
   setup: string;
+  set experimentalSetupAlg(alg: { toString(): string }) { this.setup = alg.toString(); }
   constructor(options?: { experimentalSetupAlg?: { toString(): string } }) {
     this.setup = String(options?.experimentalSetupAlg ?? "");
     hooks.player = this;
@@ -123,7 +127,7 @@ function fixture(initialView?: { index: number; speed: number }, withAnalysis = 
       if (!value || typeof value !== "object" || !("props" in value)) return;
       const node = value as Node;
       nodes.push(node);
-      if (node.props.className === "replay-cube-host") (node.props.ref as { current: unknown }).current = { appendChild() {} };
+      if (String(node.props.className).includes("replay-cube-host")) (node.props.ref as { current: unknown }).current = { appendChild() {} };
       visit(node.props.children);
     };
     visit(SolveReviewDialog({ solve: selectedSolve, onClose, onTrainStep, initialView, correctionPreview }));
@@ -180,6 +184,18 @@ describe("Replay instruction cursor", () => {
     hooks.orbit!({ latitude: -10, longitude: 200 });
     view = render();
     expect(view.arrow!.camera).toEqual({ latitude: -10, longitude: 200 });
+  });
+
+  it("refreshes the shared appearance after review focus masks change without replacing the player", () => {
+    const { render } = fixture(undefined, true);
+    let view = render();
+    const player = hooks.player!;
+    const initialBindings = player.experimentalCurrentThreeJSPuzzleObject.mock.calls.length;
+    view.sequence.onSelect!(1);
+    view = render();
+    expect(hooks.player).toBe(player);
+    expect(player.experimentalStickeringMaskOrbits).toBeDefined();
+    expect(player.experimentalCurrentThreeJSPuzzleObject.mock.calls.length).toBeGreaterThan(initialBindings);
   });
 
   it("shows the Front marker only while the camera is being moved", () => {
@@ -420,9 +436,11 @@ describe("Review previews", () => {
   it("plays an alternative from the moment it starts, then puts the replay back", () => {
     const { render } = fixture(undefined, true);
     let view = render();
+    const player = hooks.player;
     view.sequence.onSelect!(3); view = render();
     view.panel!.onPreview({ label: "Shorter", fromMove: 1, cubeMoves: ["U", "R'"] });
     view = render();
+    expect(hooks.player).toBe(player);
     // Rebuilt from the scramble and the first raw move, then the alternative itself.
     expect(hooks.player!.setup).toBe("F R R");
     expect(view.sequence.label).toBe("Alternative moves");

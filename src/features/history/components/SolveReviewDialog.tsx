@@ -4,7 +4,7 @@ import { useDateTimeFormat } from "../../../shared/ui/useDateTimeFormat";
 import { formatTime } from "../../../shared/time";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alg } from "cubing/alg";
-import { TwistyPlayer } from "cubing/twisty";
+import { createStyledCubePlayer, type StyledCubePlayer } from "../../../shared/ui/cubePlayer";
 import { reorientMove, rotationForCrossFace, rotationTokensBetween } from "../../../cube/orientation";
 import { decodeGripTrack, rewriteWithRotations } from "../../../cube/gripTrack";
 import {
@@ -77,7 +77,7 @@ export function SolveReviewDialog({
 }) {
   const { date } = useDateTimeFormat();
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const playerRef = useRef<TwistyPlayer | null>(null);
+  const presentationRef = useRef<StyledCubePlayer | null>(null);
   const appliedRef = useRef(0);
   const initialViewRestoredRef = useRef(false);
   const [index, setIndex] = useState(0);
@@ -190,22 +190,12 @@ export function SolveReviewDialog({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const player = new TwistyPlayer({
-      puzzle: "3x3x3",
-      visualization: "PG3D",
-      background: "none",
-      controlPanel: "none",
-      hintFacelets: "floating",
+    const presentation = createStyledCubePlayer(host, {
       backView: "top-right",
-      experimentalSetupAnchor: "start",
-      experimentalSetupAlg: new Alg([solve.scramble, ...opening, ...setupMoves].join(" ")),
-      cameraLatitude: 27,
-      cameraLongitude: 32,
       tempoScale: 6,
-      alg: "",
-    });
-    host.appendChild(player);
-    playerRef.current = player;
+    }, undefined, false);
+    const { player } = presentation;
+    presentationRef.current = presentation;
     appliedRef.current = 0;
     setIndex(0);
     // The move guide is a flat overlay, so it has to be told where the camera went.
@@ -226,20 +216,31 @@ export function SolveReviewDialog({
     return () => {
       clearTimeout(linger);
       orbit.removeFreshListener(onOrbit);
-      player.remove();
-      playerRef.current = null;
+      presentation.dispose();
+      if (presentationRef.current === presentation) presentationRef.current = null;
     };
+  }, [solve.scramble, opening]);
+
+  useEffect(() => {
+    const presentation = presentationRef.current;
+    if (!presentation) return;
+    presentation.player.alg = "";
+    presentation.player.experimentalSetupAlg = new Alg([solve.scramble, ...opening, ...setupMoves].join(" "));
+    appliedRef.current = 0;
   }, [solve.scramble, opening, setupMoves]);
 
   useEffect(() => {
-    const player = playerRef.current;
+    const player = presentationRef.current?.player;
     if (!player) return;
     player.experimentalStickeringMaskOrbits = stickeringMask;
+    // Applying a review focus mask can restore PG3D's base materials. Reapply the
+    // shared scene treatment after this discrete mask change, without replacing player.
+    void presentationRef.current?.refresh();
   }, [stickeringMask, solve.scramble, opening, setupMoves]);
 
   const seek = useCallback(
     (target: number) => {
-      const player = playerRef.current;
+      const player = presentationRef.current?.player;
       if (!player) return;
       const clamped = Math.max(0, Math.min(actions.length, target));
       const applied = appliedRef.current;
@@ -260,14 +261,14 @@ export function SolveReviewDialog({
   // Back from a preview, the cube has been rebuilt from the scramble: put the cursor
   // back where it was.
   useEffect(() => {
-    if (restoreRef.current === null || preview || !playerRef.current) return;
+    if (restoreRef.current === null || preview || !presentationRef.current) return;
     const target = restoreRef.current;
     restoreRef.current = null;
     seek(target);
   }, [preview, seek]);
 
   useEffect(() => {
-    if (!initialView || initialViewRestoredRef.current || !playerRef.current) return;
+    if (!initialView || initialViewRestoredRef.current || !presentationRef.current) return;
     initialViewRestoredRef.current = true;
     setPlaying(false);
     seek(initialView.index);
@@ -392,7 +393,7 @@ export function SolveReviewDialog({
             {solve.scramble}
           </div>
           <div className="replay-stage">
-            <div ref={hostRef} className="replay-cube-host" />
+            <div ref={hostRef} className="cube-player-host replay-cube-host" />
             {guideMove ? <CubeMoveGuide move={guideMove} camera={camera} /> : null}
             <CubeFrontMarker camera={camera} visible={orbiting} />
           </div>
