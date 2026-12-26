@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SolveAnalysis, SolveStep } from "../../../cube/analysis";
-import { replayStickeringMask } from "./replayFocus";
+import { f2lPreviewStickeringMask, replayStickeringMask } from "./replayFocus";
+import { EDGES_OF_FACE, f2lSlotsForCrossFace } from "../../../cube/moves";
 
 const f2lStep = (
   name: SolveStep["name"],
@@ -131,5 +132,27 @@ describe("replayStickeringMask", () => {
     )).toBe(
       "EDGES:DDDDIIIIII-I,CORNERS:I-IIIIII,CENTERS:DDDDDD",
     );
+  });
+});
+
+describe("f2lPreviewStickeringMask", () => {
+  it("focuses a different selected pair and preserves the cross and previously solved pair", () => {
+    const mask = f2lPreviewStickeringMask(analysis("D", []), "BL", ["FR"]);
+    const [edgePart, cornerPart, centerPart] = mask.split(",");
+    const edges = edgePart.slice("EDGES:".length);
+    const corners = cornerPart.slice("CORNERS:".length);
+    const slots = f2lSlotsForCrossFace("D");
+    const selected = slots.find((slot) => slot.name === "BL")!;
+    const solved = slots.find((slot) => slot.name === "FR")!;
+    const other = slots.find((slot) => slot.name === "BR")!;
+
+    expect(edges[selected.edge]).toBe("-");
+    expect(corners[selected.corner]).toBe("-");
+    expect(EDGES_OF_FACE.D.every((edge) => edges[edge] === "-")).toBe(true);
+    expect(edges[solved.edge]).toBe("-");
+    expect(corners[solved.corner]).toBe("-");
+    expect(edges[other.edge]).toBe("I");
+    expect(corners[other.corner]).toBe("I");
+    expect(centerPart).toBe("CENTERS:------");
   });
 });

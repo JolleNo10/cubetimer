@@ -289,17 +289,60 @@ if (f2lTarget !== -1 && playerBeforeFocus) {
 
   await replayRows.nth(f2lTarget).click();
   await page.waitForTimeout(350);
-  const showPair = liveStep.locator(".review-choices").getByRole("button", { name: /Show / }).first();
+  const previewTable = liveStep.locator(".review-choices");
+  const alternatePairRow = previewTable.locator("tbody tr:not(.chosen)").filter({ has: page.locator("button") }).first();
+  const alternatePairLabel = (await alternatePairRow.locator("th").innerText()).trim();
+  const showPair = alternatePairRow.getByRole("button", { name: /Show / }).first();
   const showPairBox = await showPair.boundingBox();
-  check("the pair Show control can be reached before preview", await showPair.isVisible()
+  check("a different pair Show control can be reached before preview", await showPair.isVisible()
     && showPairBox.y + showPairBox.height <= page.viewportSize().height, JSON.stringify(showPairBox));
+  const readReplayMask = () => dialog.locator(".replay-cube-host twisty-player").evaluate(async (element) => {
+    const mask = await element.experimentalModel.twistySceneModel.stickeringMaskRequest.get();
+    return JSON.stringify(Object.fromEntries(Object.entries(mask.orbits).map(([name, orbit]) => [
+      name,
+      orbit.pieces.map((piece) => piece.facelets[0]),
+    ])));
+  });
+  const maskAtF2l = await readReplayMask();
   await showPair.click();
   await page.waitForTimeout(150);
   const previewing = dialog.getByText("Previewing", { exact: true });
+  const previewMask = await readReplayMask();
   check("showing a pair displays its preview beside the replay cube",
     await dialog.locator(".replay-cube-host twisty-player").count() === 1 && await previewing.isVisible(),
     JSON.stringify({ playerCount: await dialog.locator(".replay-cube-host twisty-player").count(), previewVisible: await previewing.isVisible() }));
+  check("a different F2L pair gets its own focused preview mask", previewMask !== maskAtF2l,
+    `${alternatePairLabel}: ${JSON.stringify({ maskAtF2l, previewMask })}`);
+  await dialog.getByRole("button", { name: "Next move" }).click();
+  await page.waitForTimeout(100);
+  const advancedPreviewMask = await readReplayMask();
+  check("F2L preview focus stays on the selected pair as it plays", advancedPreviewMask === previewMask);
   await dialog.getByRole("button", { name: "Back to your solve" }).click();
+  await page.waitForTimeout(350);
+  const restoredMask = await readReplayMask();
+  check("returning from pair preview restores the replay focus mask", restoredMask === maskAtF2l,
+    JSON.stringify({ maskAtF2l, restoredMask }));
+
+  const nextF2lTarget = durations.findIndex((duration, i) => i > f2lTarget && i <= 4 && duration > 0);
+  if (nextF2lTarget !== -1) {
+    await replayRows.nth(nextF2lTarget).click();
+    await page.waitForTimeout(350);
+    const nextTable = liveStep.locator(".review-choices");
+    const nextAlternate = nextTable.locator("tbody tr:not(.chosen)").filter({ has: page.locator("button") }).first();
+    const nextAlternateCount = await nextAlternate.count();
+    check("the next F2L step offers a different pair preview", nextAlternateCount === 1);
+    if (nextAlternateCount) {
+      const beforeNextPairMask = await readReplayMask();
+      await nextAlternate.getByRole("button", { name: /Show / }).first().click();
+      await page.waitForTimeout(150);
+      const duringNextPairMask = await readReplayMask();
+      check("the next F2L step applies its selected pair focus", duringNextPairMask !== beforeNextPairMask);
+      await dialog.getByRole("button", { name: "Back to your solve" }).click();
+      await page.waitForTimeout(350);
+      const afterNextPairMask = await readReplayMask();
+      check("the next F2L step restores replay focus after preview", afterNextPairMask === beforeNextPairMask);
+    }
+  }
 }
 
 await page.setViewportSize({ width: 520, height: 1000 });

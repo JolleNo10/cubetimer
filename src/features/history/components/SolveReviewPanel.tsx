@@ -5,6 +5,7 @@ import { GripLabel } from "../../../shared/ui/GripLabel";
 import { get3x3x3 } from "../../../cube/puzzle";
 import { MAX_SEARCH_DEPTH } from "../../../cube/optimise";
 import { F2L_POSITIONS, f2lPositionLabel, type F2lPosition } from "../../../cube/f2lCases";
+import { f2lSlotsForCrossFace } from "../../../cube/moves";
 import { slotInHeldFrame, rotationForCrossFace } from "../../../cube/orientation";
 import {
   analyseSolveAlternatives,
@@ -24,6 +25,9 @@ export type ReviewPreview = {
   cubeMoves: string[];
   /** The algorithm as written, cross-down, rotations and wide moves included. */
   alg?: string;
+  /** Focus this pair during an F2L alternative preview. */
+  focusSlot?: string;
+  solvedSlots?: string[];
 };
 
 type Load = { result: SolveAlternatives | null; done: number; total: number; failed: string | null };
@@ -76,8 +80,8 @@ export function SolveReviewPanel({
   const { result, done, total, failed } = useAlternatives(solve, analysis, correctionPreview);
   const step = analysis.steps[activeStep] as SolveStep | undefined;
   const better = result?.steps[activeStep];
-  const play = (label: string, alternative: Alternative, fromMove = alternative.fromMove) =>
-    onPreview({ label, fromMove, cubeMoves: alternative.cubeMoves, alg: alternative.alg });
+  const play = (label: string, alternative: Alternative, fromMove = alternative.fromMove, focusSlot?: string, solvedSlots?: string[]) =>
+    onPreview({ label, fromMove, cubeMoves: alternative.cubeMoves, alg: alternative.alg, focusSlot, solvedSlots });
 
   return (
     <div className={`review-panel${inline ? " review-panel-inline" : ""}`}>
@@ -98,7 +102,7 @@ export function SolveReviewPanel({
               : !failed ? <div className="small faint">Still searching this step…</div> : null}
           </div>
           {better?.pairChoices && better.pairChoices.length > 0 ? (
-            <PairChoices better={better} onPlay={play} />
+            <PairChoices analysis={analysis} better={better} onPlay={play} />
           ) : null}
         </section>
       ) : null}
@@ -239,11 +243,16 @@ function Better({ step, better, result, onPlay }: {
   );
 }
 
-function PairChoices({ better, onPlay }: {
+function PairChoices({ analysis, better, onPlay }: {
+  analysis: SolveAnalysis;
   better: StepAlternatives;
-  onPlay: (label: string, alternative: Alternative) => void;
+  onPlay: (label: string, alternative: Alternative, fromMove?: number, focusSlot?: string, solvedSlots?: string[]) => void;
 }) {
   if (!better.pairChoices?.length) return null;
+  const unsolved = new Set(better.pairChoices.map((choice) => choice.slot));
+  const solvedSlots = f2lSlotsForCrossFace(analysis.crossFace)
+    .map((slot) => slot.name)
+    .filter((slot) => !unsolved.has(slot));
   return (
     <table className="review-choices small">
       <caption className="small dim">Pairs you could have done next</caption>
@@ -257,7 +266,7 @@ function PairChoices({ better, onPlay }: {
               <td>{choice.case ?? <span className="faint">{choice.best ? "stuck — freed first" : "stuck"}</span>}</td>
               <td className="mono">{choice.best ? choice.best.length : "—"}</td>
               <td>{choice.best ? <PlayButton label={`${f2lPositionLabel(choice.position)} pair`}
-                onClick={() => onPlay(`${f2lPositionLabel(choice.position)} pair (${choice.case})`, choice.best!)} /> : null}</td>
+                onClick={() => onPlay(`${f2lPositionLabel(choice.position)} pair (${choice.case})`, choice.best!, undefined, choice.slot, solvedSlots)} /> : null}</td>
             </tr>
           ))}
       </tbody>

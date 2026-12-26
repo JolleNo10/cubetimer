@@ -102,3 +102,34 @@ export function replayStickeringMask(
 
   return NORMAL_REPLAY_STICKERING_MASK;
 }
+
+/** Focus an F2L preview pair while leaving the cross and already-solved pairs visible. */
+export function f2lPreviewStickeringMask(
+  analysis: SolveAnalysis,
+  focusSlot: string,
+  solvedSlots: readonly string[],
+): string {
+  const focusedSlot = f2lSlotsForCrossFace(analysis.crossFace).find(
+    (candidate) => candidate.name === focusSlot,
+  );
+  if (!focusedSlot) return NORMAL_REPLAY_STICKERING_MASK;
+
+  const edges = Array.from({ length: 12 }, () => "I");
+  const corners = Array.from({ length: 8 }, () => "I");
+  for (const edge of EDGES_OF_FACE[analysis.crossFace]) edges[edge] = "-";
+
+  const solved = new Set(solvedSlots);
+  for (const slot of f2lSlotsForCrossFace(analysis.crossFace)) {
+    const visible = slot.name === focusSlot || solved.has(slot.name);
+    if (visible) {
+      edges[slot.edge] = "-";
+      corners[slot.corner] = "-";
+    }
+  }
+
+  return [
+    `EDGES:${edges.join("")}`,
+    `CORNERS:${corners.join("")}`,
+    "CENTERS:------",
+  ].join(",");
+}

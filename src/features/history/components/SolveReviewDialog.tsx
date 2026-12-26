@@ -17,6 +17,7 @@ import { isTrustedCfopAnalysis, type SolveAnalysis, type SolveStep } from "../..
 import { faceColour } from "../../../cube/colours";
 import {
   NORMAL_REPLAY_STICKERING_MASK,
+  f2lPreviewStickeringMask,
   replayStickeringMask,
 } from "./replayFocus";
 import {
@@ -180,7 +181,9 @@ export function SolveReviewDialog({
   const activeReplayAction: ActiveReplayAction | undefined =
     !preview && index > 0 ? replayActions[index - 1] : undefined;
   const stickeringMask = solve.analysis
-    ? replayStickeringMask(solve.analysis, activeStep)
+    ? preview?.focusSlot
+      ? f2lPreviewStickeringMask(solve.analysis, preview.focusSlot, preview.solvedSlots ?? [])
+      : replayStickeringMask(solve.analysis, activeStep)
     : NORMAL_REPLAY_STICKERING_MASK;
 
   useEffect(() => {
@@ -231,7 +234,7 @@ export function SolveReviewDialog({
     const player = playerRef.current;
     if (!player) return;
     player.experimentalStickeringMaskOrbits = stickeringMask;
-  }, [stickeringMask]);
+  }, [stickeringMask, solve.scramble, opening, setupMoves]);
 
   const seek = useCallback(
     (target: number) => {
