@@ -5,7 +5,9 @@ import { Controller } from "../../app/Controller";
 import { CubeModel } from "../../cube/model";
 import { get3x3x3 } from "../../cube/puzzle";
 import { patternToFacelets } from "../../cube/facelets";
-import { ALL_ORIENTATIONS, IDENTITY } from "../../cube/orientation";
+import { ALL_ORIENTATIONS, IDENTITY, rotationTokensBetween } from "../../cube/orientation";
+import { quatForTokens, snapOrientation } from "../../cube/gyroGrip";
+import { conjugate, multiply, normalize } from "../../util/quat";
 import { solveAlg } from "../../cube/solver";
 import { GyroInset } from "./GyroInset";
 import { CubeView } from "./CubeView";
@@ -167,6 +169,57 @@ describe("Timer gyro presentation", () => {
     controller.injectMove("U");
     expect(player.experimentalAddMove).toHaveBeenLastCalledWith("U", { cancel: false });
   });
+});
+
+function trainingAlignmentReference(physicalPose: ReturnType<typeof quatForTokens>, target: typeof IDENTITY) {
+  const targetPose = quatForTokens(rotationTokensBetween(IDENTITY, target));
+  return normalize(multiply(physicalPose, conjugate(targetPose)));
+}
+
+it("anchors exact F2L practice to its saved grip and keeps relative gyro tracking through a preview remount", async () => {
+  const controller = fixture.controller!;
+  const target = ALL_ORIENTATIONS.find(rotation => rotation.tokens.join(" ") === "x")!.orientation;
+  const physicalAtReset = ALL_ORIENTATIONS.find(rotation => rotation.tokens.join(" ") === "y")!;
+  const expectedGrip = ALL_ORIENTATIONS.find(rotation => rotation.tokens.join(" ") === "x z")!.orientation;
+  const targetKey = {};
+  let sample!: (q: ReturnType<typeof quatForTokens>) => void;
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.spyOn(controller, "gripReference", "get").mockReturnValue({ x: 0, y: 0, z: 0, w: 1 });
+  vi.spyOn(controller, "onGyro").mockImplementation(listener => { sample = listener; return vi.fn(); });
+  const reset = vi.spyOn(controller, "resetGyro");
+  const props: Partial<Parameters<typeof CubeView>[0]> = {
+    settings: { ...controller.settings.get(), visualization: "3D", useGyroscope: true },
+    followTrainingGrip: true,
+    trainingAlignmentKey: targetKey,
+    orientationOverride: target,
+    displaySource: "virtual",
+    physicalSyncAvailable: true,
+  };
+  renderLive(props);
+  await settle();
+  const player = fixture.players[0];
+  expect(player.experimentalSetupAlg?.toString()).toBe(rotationTokensBetween(IDENTITY, target).join(" "));
+
+  sample(quatForTokens(physicalAtReset.tokens));
+  expect(player.experimentalAddMove).not.toHaveBeenCalled();
+  const button = findElement(renderLive(props), "button")!;
+  (button.props.onClick as () => void)();
+  expect(reset).not.toHaveBeenCalled();
+
+  renderLive({ ...props, staticDisplay: true });
+  renderLive(props);
+  await settle();
+  const remounted = fixture.players.at(-1)!;
+  const localReference = trainingAlignmentReference(quatForTokens(physicalAtReset.tokens), target);
+  const physicalPose = normalize(multiply(localReference, quatForTokens(["x", "z"])));
+  const displayed = snapOrientation(physicalPose, localReference).orientation;
+  expect(displayed).toEqual(expectedGrip);
+  const expected = rotationTokensBetween(target, expectedGrip);
+  sample(physicalPose);
+  now += 121;
+  sample(physicalPose);
+  expect(remounted.experimentalAddMove.mock.calls.map(call => call[0])).toEqual(expected);
 });
 
 it("disables Reset gyro in protected phases and reports only successful runtime resets", () => {

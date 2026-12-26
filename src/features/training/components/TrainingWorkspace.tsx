@@ -117,6 +117,7 @@ export function TrainingCubeStage({ preview }: { preview?: TrainingStepPreview }
       displayFacelets={viewed?.facelets ?? (training.displayFacelets || cubeFacelets)}
       displayRevision={`${training.displayRevision}:${viewed ? `preview:${viewed.index}` : "live"}`} staticDisplay={Boolean(viewed) || training.phase === "result" || training.activity === "drill" && training.drill.task === "recognition"}
       displaySource={training.mode === "virtual" ? "virtual" : "physical"} orientationOverride={target?.trainingRotation.orientation}
+      trainingAlignmentKey={training.family === "f2l" && target?.origin.kind === "solve-step" ? target : undefined}
       physicalSyncAvailable={cubeStatus === "connected"}
       guideMove={guideActive ? viewed?.move ?? training.guide?.currentMove : null} />
   </div>;

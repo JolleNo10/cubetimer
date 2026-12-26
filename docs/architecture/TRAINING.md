@@ -779,11 +779,14 @@ orientation-colour stickers only, with corners grey for the edge-orientation sta
 PLL retains permutation colours. These masks never change patterns or completion.
 
 F2L alone opts into settled gyro grip presentation, measured directly against the
-existing shared reference, including while that reference is unlocked. This is
-view state, not a Training calibration or a change to the target's notation,
-completion or historical facts. OLL/PLL retain fixed target grips. The shared move
-guide projects its existing interpreted arrows into the displayed grip. Static
-checkpoint previews retain their exact target frame.
+existing shared reference, including while that reference is unlocked. Exact
+solve-step F2L practice keeps its saved target grip visible while the physical cube
+is positioned. Reset gyro anchors a view-local reference so the current physical
+pose reads as that saved grip, then follows relative pose changes from the anchor.
+This view mapping is scoped to the target and does not change the shared Timer
+reference, target notation, completion or historical facts. OLL/PLL retain fixed
+target grips. The shared move guide projects its interpreted arrows into the
+displayed grip. Static checkpoint previews retain their exact target frame.
 
 Touch turn buttons and keyboard opt-in provide disconnected practice through the
 existing Controller move route. Their notation is converted from the target

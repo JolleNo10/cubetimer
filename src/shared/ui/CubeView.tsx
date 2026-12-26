@@ -13,7 +13,7 @@ import {
   rotationTokensBetween,
   type Orientation,
 } from "../../cube/orientation";
-import { snapOrientation } from "../../cube/gyroGrip";
+import { quatForTokens, snapOrientation } from "../../cube/gyroGrip";
 import { solveAlg } from "../../cube/solver";
 import { trainingFocusMask, trainingFocusFacelets, type TrainingFocusTarget } from "../../cube/trainingFocus";
 import { GyroInset } from "./GyroInset";
@@ -25,12 +25,15 @@ import { previewFacelets } from "../../cube/preview";
 import { reorientMoveGuide, type MoveGuide } from "../../cube/moveGuide";
 import { CubeMoveGuide } from "./CubeMoveGuide";
 import { orientFaceletsForDisplay } from "../../cube/frames";
+import { conjugate, multiply, normalize, type Quat } from "../../util/quat";
 
 /** Rebuild the player's setup alg once the appended move list gets this long. */
 const COMPACT_AFTER_MOVES = 400;
 
 type Props = {
   followTrainingGrip?: boolean;
+  /** Exact solve-step practice uses a local gyro reference anchored to its target grip. */
+  trainingAlignmentKey?: object;
   trainingFocus?: TrainingFocusTarget;
   showGyroInset?: boolean;
   gyroResetDisabled?: boolean;
@@ -61,6 +64,7 @@ export function CubeView({
   settings,
   trainingFocus,
   followTrainingGrip = false,
+  trainingAlignmentKey,
   showGyroInset = false,
   gyroResetDisabled = false,
   facelets,
@@ -95,6 +99,12 @@ export function CubeView({
   const showGyroReset = (gyroActive && gyroReady) || trainingGyroReset;
   const guiding = use3D && Boolean(guideMove);
   const [trainingHeld, setTrainingHeld] = useState<Orientation | null>(null);
+  const latestTrainingGyro = useRef<Quat | null>(null);
+  const trainingAlignment = useRef<{
+    key: object;
+    reference: Quat;
+  } | null>(null);
+  const alignTrainingGrip = useRef<() => boolean>(() => false);
 
   // A solver applies the scramble white on top, then turns the cube over to build the
   // cross. Showing the live cube the same way up means the screen matches their hands.
@@ -165,9 +175,31 @@ export function CubeView({
     // on. The solver turns it over during inspection and the view follows them. The
     // cross colour from the settings is no help here and would have the cube upside
     // down for the whole scramble.
+    if (!trainingAlignmentKey || trainingAlignment.current?.key !== trainingAlignmentKey) {
+      trainingAlignment.current = null;
+    }
     let held: Orientation | null = gyroDriven
       ? (controller.heldAs ?? IDENTITY)
       : heldOverride;
+    if (trainingGyro && trainingAlignmentKey && trainingAlignment.current && latestTrainingGyro.current) {
+      held = snapOrientation(latestTrainingGyro.current, trainingAlignment.current.reference).orientation;
+      setTrainingHeld(held);
+    }
+    alignTrainingGrip.current = () => {
+      const q = latestTrainingGyro.current;
+      if (!trainingAlignmentKey || !q || !heldOverride) return false;
+      const targetPose = quatForTokens(rotationTokensBetween(IDENTITY, heldOverride));
+      trainingAlignment.current = {
+        key: trainingAlignmentKey,
+        reference: normalize(multiply(q, conjugate(targetPose))),
+      };
+      candidate = null;
+      held = heldOverride;
+      setTrainingHeld(heldOverride);
+      const pattern = displayedPattern();
+      if (pattern) void resync(pattern);
+      return true;
+    };
 
     const displayedPattern = (): KPattern | null => {
       const physical = controller.pattern;
@@ -240,12 +272,22 @@ export function CubeView({
     let candidate: Orientation | null = null;
     let candidateSince = 0;
     const offTrainingGyro = trainingGyro ? controller.onGyro(q => {
-      const reference = controller.gripReference;
-      if (!reference) return;
-      const snapped = snapOrientation(q, reference);
-      if (snapped.margin < 0.1) { candidate = null; return; }
-      const next = snapped.orientation;
+      latestTrainingGyro.current = q;
       const key = (value: Orientation | null) => value && Object.values(value).join("");
+      let next: Orientation;
+      if (trainingAlignmentKey) {
+        const alignment = trainingAlignment.current;
+        if (!alignment || alignment.key !== trainingAlignmentKey) return;
+        const snapped = snapOrientation(q, alignment.reference);
+        if (snapped.margin < 0.1) { candidate = null; return; }
+        next = snapped.orientation;
+      } else {
+        const reference = controller.gripReference;
+        if (!reference) return;
+        const snapped = snapOrientation(q, reference);
+        if (snapped.margin < 0.1) { candidate = null; return; }
+        next = snapped.orientation;
+      }
       if (key(next) === key(held)) { candidate = null; return; }
       if (key(next) !== key(candidate)) { candidate = next; candidateSince = performance.now(); return; }
       if (performance.now() - candidateSince < 120) return;
@@ -274,6 +316,9 @@ export function CubeView({
 
     const offReference = controller.onGyroReferenceChange(() => {
       candidate = null;
+      if (trainingAlignmentKey) {
+        return;
+      }
       setTrainingHeld(trainingGyro ? IDENTITY : null);
       if ((gyroDriven || trainingGyro) && held) {
         for (const token of rotationTokensBetween(held, IDENTITY)) append(token);
@@ -309,6 +354,7 @@ export function CubeView({
     staticDisplay,
     trainingFocus,
     trainingGyro,
+    trainingAlignmentKey,
   ]);
 
   useEffect(() => {
@@ -350,9 +396,17 @@ export function CubeView({
             <button
               className="ghost small"
               disabled={gyroResetDisabled}
-              onClick={() => { if (!controller.resetGyro()) showFeedback("Gyro reset unavailable"); }}
-              title={trainingGyroReset
-                ? "Hold the cube with white on top and green in front, then reset the gyro reference."
+              onClick={() => {
+                const reset = trainingAlignmentKey && trainingGyroReset
+                  ? alignTrainingGrip.current()
+                  : controller.resetGyro();
+                if (!reset) showFeedback("Gyro reset unavailable");
+                else if (trainingAlignmentKey && trainingGyroReset) showFeedback("Gyro aligned to setup");
+              }}
+              title={trainingAlignmentKey && trainingGyroReset
+                ? "Hold your physical cube in the displayed setup orientation, then reset gyro tracking to align it with this target."
+                : trainingGyroReset
+                  ? "Hold the cube with white on top and green in front, then reset the gyro reference."
                 : "Treat the cube's current position as level, with white on top and green in front. Shortcut: U×4 or U'×4 while scrambling, before turns start timing."}
             >
               Reset gyro
