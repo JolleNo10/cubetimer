@@ -92,9 +92,14 @@ export function SolveReviewPanel({
       {step ? (
         <section key={inline ? step.name : undefined} className="review-section" aria-label={`${step.name} review`}>
           <div className="panel-title">{step.name}</div>
-          <WhatYouDid step={step} analysis={analysis} />
-          {better ? <Better step={step} better={better} result={result!} onPlay={play} />
-            : !failed ? <div className="small faint">Still searching this step…</div> : null}
+          <div className="review-active-context">
+            <WhatYouDid step={step} analysis={analysis} />
+            {better ? <Better step={step} better={better} result={result!} onPlay={play} />
+              : !failed ? <div className="small faint">Still searching this step…</div> : null}
+          </div>
+          {better?.pairChoices && better.pairChoices.length > 0 ? (
+            <PairChoices better={better} onPlay={play} />
+          ) : null}
         </section>
       ) : null}
     </div>
@@ -224,25 +229,6 @@ function Better({ step, better, result, onPlay }: {
             : sameResult.tooDeep ? `Over ${MAX_SEARCH_DEPTH + 1} moves: too long to search for a shorter way.` : null}
         </div>
       ) : null}
-      {better.pairChoices && better.pairChoices.length > 0 ? (
-        <table className="review-choices small">
-          <caption className="small dim">Pairs you could have done next</caption>
-          <thead><tr><th scope="col">Slot</th><th scope="col">Case</th><th scope="col">Moves</th><th scope="col"><span className="sr-only">Show</span></th></tr></thead>
-          <tbody>
-            {[...better.pairChoices]
-              .sort((a, b) => (a.best?.length ?? 99) - (b.best?.length ?? 99))
-              .map((choice) => (
-                <tr key={choice.slot} className={choice.chosen ? "chosen" : undefined}>
-                  <th scope="row">{f2lPositionLabel(choice.position)}{choice.chosen ? <span className="chip">yours</span> : null}</th>
-                  <td>{choice.case ?? <span className="faint">{choice.best ? "stuck — freed first" : "stuck"}</span>}</td>
-                  <td className="mono">{choice.best ? choice.best.length : "—"}</td>
-                  <td>{choice.best ? <PlayButton label={`${f2lPositionLabel(choice.position)} pair`}
-                    onClick={() => onPlay(`${f2lPositionLabel(choice.position)} pair (${choice.case})`, choice.best!)} /> : null}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      ) : null}
       {better.reference ? (
         <AlternativeLine label={`One-look ${better.reference.label}`} alternative={better.reference}
           used={step.looks && step.looks.length > 1 ? step.sliceTurns : undefined}
@@ -250,5 +236,31 @@ function Better({ step, better, result, onPlay }: {
           onPlay={onPlay} />
       ) : null}
     </div>
+  );
+}
+
+function PairChoices({ better, onPlay }: {
+  better: StepAlternatives;
+  onPlay: (label: string, alternative: Alternative) => void;
+}) {
+  if (!better.pairChoices?.length) return null;
+  return (
+    <table className="review-choices small">
+      <caption className="small dim">Pairs you could have done next</caption>
+      <thead><tr><th scope="col">Slot</th><th scope="col">Case</th><th scope="col">Moves</th><th scope="col"><span className="sr-only">Show</span></th></tr></thead>
+      <tbody>
+        {[...better.pairChoices]
+          .sort((a, b) => (a.best?.length ?? 99) - (b.best?.length ?? 99))
+          .map((choice) => (
+            <tr key={choice.slot} className={choice.chosen ? "chosen" : undefined}>
+              <th scope="row">{f2lPositionLabel(choice.position)}{choice.chosen ? <span className="chip">yours</span> : null}</th>
+              <td>{choice.case ?? <span className="faint">{choice.best ? "stuck — freed first" : "stuck"}</span>}</td>
+              <td className="mono">{choice.best ? choice.best.length : "—"}</td>
+              <td>{choice.best ? <PlayButton label={`${f2lPositionLabel(choice.position)} pair`}
+                onClick={() => onPlay(`${f2lPositionLabel(choice.position)} pair (${choice.case})`, choice.best!)} /> : null}</td>
+            </tr>
+          ))}
+      </tbody>
+    </table>
   );
 }

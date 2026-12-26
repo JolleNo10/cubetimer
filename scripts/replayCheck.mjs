@@ -47,6 +47,7 @@ const reviewButton = page.locator(".solve-result").getByRole("button", { name: "
 const buttonBox = await reviewButton.boundingBox();
 const headBox = await page.locator(".solve-result .result-head").boundingBox();
 check("desktop Review is centered in the result header", Math.abs((buttonBox.x + buttonBox.width / 2) - (headBox.x + headBox.width / 2)) <= 12, JSON.stringify({ buttonBox, headBox }));
+await page.setViewportSize({ width: 2579, height: 1263 });
 await reviewButton.click();
 await page.waitForTimeout(900);
 
@@ -69,10 +70,27 @@ const liveStep = dialog.locator('.review-panel-inline .review-section[aria-label
 if (suggestionCount) {
   const firstActiveName = (await replayBreakdown.locator(".phase-row.active .phase-name").innerText()).trim();
   const liveDetailBox = await liveStep.locator(".review-did").boundingBox();
-  check("live step analysis is visible beside the cube", await liveStep.isVisible()
-    && liveDetailBox.y >= 0 && liveDetailBox.y + liveDetailBox.height <= viewportHeight
+  const liveStepBox = await liveStep.boundingBox();
+  check("live step analysis spans below the cube and breakdown", await liveStep.isVisible()
+    && liveStepBox.y >= breakdownBox.y + breakdownBox.height - 8
+    && liveStepBox.x <= replayMainBox.x + 8
+    && liveStepBox.width >= replayMainBox.width + breakdownBox.width - 24
     && (await liveStep.locator(".panel-title").innerText()).trim().toLowerCase() === firstActiveName.toLowerCase(),
-    `${firstActiveName}: ${JSON.stringify(liveDetailBox)}`);
+    `${firstActiveName}: ${JSON.stringify({ liveStepBox, liveDetailBox, breakdownBox, replayMainBox })}`);
+  const inlineScroll = await dialog.locator(".replay-body").evaluate((body) => {
+    const active = body.querySelector(".review-panel-inline > .review-section");
+    const steps = body.querySelector(".replay-steps");
+    return {
+      bodyOverflowY: getComputedStyle(body).overflowY,
+      activeOverflowY: active ? getComputedStyle(active).overflowY : "missing",
+      activeMaxHeight: active ? getComputedStyle(active).maxHeight : "missing",
+      stepsOverflowY: steps ? getComputedStyle(steps).overflowY : "missing",
+      stepsMaxHeight: steps ? getComputedStyle(steps).maxHeight : "missing",
+    };
+  });
+  check("wide inline review uses natural page flow", inlineScroll.bodyOverflowY === "visible"
+    && inlineScroll.activeOverflowY === "visible" && inlineScroll.activeMaxHeight === "none"
+    && inlineScroll.stepsOverflowY === "visible" && inlineScroll.stepsMaxHeight === "none", JSON.stringify(inlineScroll));
 }
 const replayHeading = (await replayBreakdown.locator(".detailed-step-heading").innerText()).trim();
 check(
@@ -237,6 +255,28 @@ const playerBeforeFocus = await dialog.locator("twisty-player").elementHandle();
 if (f2lTarget !== -1 && playerBeforeFocus) {
   await replayRows.nth(f2lTarget).click();
   await page.waitForTimeout(350);
+  const pairTable = liveStep.locator(".review-choices");
+  const currentLiveStepBox = await liveStep.boundingBox();
+  const currentTitleBox = await liveStep.locator(".panel-title").boundingBox();
+  const pairTableBox = await pairTable.boundingBox();
+  const contextBox = await liveStep.locator(".review-active-context").boundingBox();
+  const pairRows = await pairTable.locator("tbody tr").count();
+  const lastPairBox = await pairTable.locator("tbody tr").last().boundingBox();
+  const pairShowBox = await pairTable.getByRole("button", { name: /Show / }).first().boundingBox();
+  check("F2L pair comparison sits under the breakdown in its column", pairRows > 0
+    && pairTableBox.x >= breakdownBox.x - 8
+    && pairTableBox.y >= currentLiveStepBox.y + currentTitleBox.height,
+    JSON.stringify({ pairRows, pairTableBox, breakdownBox, liveStepBox: currentLiveStepBox }));
+  check("the last pair and its Show control are visible at the wide screenshot size",
+    !!lastPairBox && !!pairShowBox && lastPairBox.y + lastPairBox.height <= page.viewportSize().height
+      && pairShowBox.y >= 0 && pairShowBox.y + pairShowBox.height <= page.viewportSize().height,
+    JSON.stringify({ lastPairBox, pairShowBox, viewport: page.viewportSize() }));
+  check("analysis columns align with the replay and breakdown columns",
+    !!contextBox && Math.abs(contextBox.x - replayMainBox.x) <= 8
+      && Math.abs(contextBox.width - replayMainBox.width) <= 24
+      && Math.abs(pairTableBox.x - breakdownBox.x) <= 8
+      && Math.abs(pairTableBox.width - breakdownBox.width) <= 24,
+    JSON.stringify({ contextBox, pairTableBox, replayMainBox, breakdownBox }));
   const sameAfterF2l = await playerBeforeFocus.evaluate((element) =>
     element === document.querySelector(".replay-inline twisty-player"));
   check("entering F2L keeps the same twisty-player", sameAfterF2l);
@@ -246,21 +286,50 @@ if (f2lTarget !== -1 && playerBeforeFocus) {
   const sameAfterLeavingF2l = await playerBeforeFocus.evaluate((element) =>
     element === document.querySelector(".replay-inline twisty-player"));
   check("leaving F2L keeps the same twisty-player", sameAfterLeavingF2l);
+
+  await replayRows.nth(f2lTarget).click();
+  await page.waitForTimeout(350);
+  const showPair = liveStep.locator(".review-choices").getByRole("button", { name: /Show / }).first();
+  const showPairBox = await showPair.boundingBox();
+  check("the pair Show control can be reached before preview", await showPair.isVisible()
+    && showPairBox.y + showPairBox.height <= page.viewportSize().height, JSON.stringify(showPairBox));
+  await showPair.click();
+  await page.waitForTimeout(150);
+  const previewing = dialog.getByText("Previewing", { exact: true });
+  check("showing a pair displays its preview beside the replay cube",
+    await dialog.locator(".replay-cube-host twisty-player").count() === 1 && await previewing.isVisible(),
+    JSON.stringify({ playerCount: await dialog.locator(".replay-cube-host twisty-player").count(), previewVisible: await previewing.isVisible() }));
+  await dialog.getByRole("button", { name: "Back to your solve" }).click();
 }
 
 await page.setViewportSize({ width: 520, height: 1000 });
+if (f2lTarget !== -1) {
+  await replayRows.nth(f2lTarget).click();
+  await page.waitForTimeout(350);
+}
 const narrowReplayLayout = await dialog.evaluate((element) => {
   const body = element.querySelector(".replay-body");
   const breakdown = element.querySelector(".detailed-breakdown");
+  const active = element.querySelector(".review-panel-inline > .review-section");
+  const pairTable = active?.querySelector(".review-choices");
   return {
     bodyClientWidth: body?.clientWidth ?? 0,
     bodyScrollWidth: body?.scrollWidth ?? 0,
     breakdownClientWidth: breakdown?.clientWidth ?? 0,
     breakdownScrollWidth: breakdown?.scrollWidth ?? 0,
+    activeColumns: active ? getComputedStyle(active).gridTemplateColumns : "missing",
+    pairTableClientWidth: pairTable?.clientWidth ?? 0,
+    pairTableScrollWidth: pairTable?.scrollWidth ?? 0,
+    pairRows: pairTable?.querySelectorAll("tbody tr").length ?? 0,
   };
 });
 check("narrow replay contains breakdown overflow", narrowReplayLayout.breakdownScrollWidth > narrowReplayLayout.breakdownClientWidth);
 check("narrow replay body avoids horizontal overflow", narrowReplayLayout.bodyScrollWidth <= narrowReplayLayout.bodyClientWidth + 1,
+      JSON.stringify(narrowReplayLayout));
+check("narrow pair table remains present without horizontal clipping", narrowReplayLayout.pairRows > 0
+  && narrowReplayLayout.pairTableScrollWidth <= narrowReplayLayout.pairTableClientWidth + 1,
+      JSON.stringify(narrowReplayLayout));
+check("narrow active analysis stacks its context and pair table", narrowReplayLayout.activeColumns.trim().split(/\s+/).length === 1,
       JSON.stringify(narrowReplayLayout));
 
 await page.screenshot({ path: "/tmp/replay.png" });

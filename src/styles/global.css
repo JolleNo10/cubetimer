@@ -124,13 +124,16 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 .stage.stage-review-inline { grid-column: 1 / -1; grid-template-rows: minmax(0, 1fr); overflow: auto; min-height: 0; }
 .replay-inline { grid-row: 1 / -1; min-width: 0; min-height: 100%; }
 .dialog.wide.replay-dialog.replay-inline-dialog { width: 100%; max-width: none; max-height: none; height: auto; }
-.replay-inline .replay-body { overflow: auto; }
-.replay-inline .replay-body { grid-template-areas: "main breakdown" "active breakdown" "summary summary"; grid-template-rows: auto auto auto; }
+.replay-inline .replay-body { overflow: visible; }
+.replay-inline .replay-body { grid-template-areas: "main breakdown" "active active" "summary summary"; grid-template-rows: auto auto auto; }
 .replay-inline .replay-main { position: static; }
-.replay-inline .replay-steps { grid-area: breakdown; border-left: 1px solid var(--border); border-top: 0; padding: 0 0 0 18px; max-height: min(62vh, 560px); overflow: auto; }
+.replay-inline .replay-steps { grid-area: breakdown; border-left: 1px solid var(--border); border-top: 0; padding: 0 0 0 18px; }
 .replay-inline-suggestions { display: contents; }
 .replay-inline-suggestions .review-panel-inline { display: contents; }
-.replay-inline-suggestions .review-panel-inline > .review-section { grid-area: active; min-width: 0; max-height: min(42vh, 360px); overflow: auto; }
+.replay-inline-suggestions .review-panel-inline > .review-section { grid-area: active; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px 18px; align-items: start; }
+.replay-inline-suggestions .review-panel-inline > .review-section > .panel-title { grid-column: 1 / -1; }
+.review-active-context { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.review-choices { min-width: 0; }
 .replay-inline-suggestions .review-panel-inline > .review-summary { grid-area: summary; min-width: 0; padding-top: 14px; border-top: 1px solid var(--border); }
 .result-title-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
 .result-review-button { justify-self: center; }
@@ -935,6 +938,7 @@ button.phase-row.selectable.active {
   min-width: 0;
   overflow-x: hidden;
 }
+.replay-inline .dialog-body.replay-body { overflow: visible; }
 /* The cube stays in view while the breakdown and its review scroll beside it. */
 .replay-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 0; }
 .replay-stage { position: relative; height: 300px; min-width: 0; }
@@ -968,9 +972,10 @@ button.phase-row.selectable.active {
   .replay-main { position: static; }
   .replay-steps { border-left: none; border-top: 1px solid var(--border); padding: 14px 0 0; }
   .replay-inline .replay-steps { border-left: none; border-top: 1px solid var(--border); padding: 14px 0 0; }
-  .replay-inline .replay-body { grid-template-areas: "main" "active" "breakdown" "summary"; grid-template-rows: auto auto auto auto; }
-  .replay-inline .replay-steps { max-height: 42vh; }
-  .replay-inline-suggestions .review-panel-inline > .review-section { max-height: none; overflow: visible; }
+  .replay-inline .replay-body { grid-template-areas: "main" "breakdown" "active" "summary"; grid-template-rows: auto auto auto auto; }
+  .replay-inline .replay-steps { max-height: none; }
+  .replay-inline-suggestions .review-panel-inline > .review-section { grid-template-columns: minmax(0, 1fr); }
+  .replay-inline-suggestions .review-panel-inline > .review-section > .panel-title { grid-column: auto; }
 }
 @media (max-width: 1180px) {
   .app-body:has(.stage-review-inline) { grid-template-columns: minmax(0, 1fr); }
