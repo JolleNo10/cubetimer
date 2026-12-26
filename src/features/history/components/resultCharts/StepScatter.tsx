@@ -78,9 +78,10 @@ export function StepScatter({ steps, comparison, mode }: {
 }) {
   const marker = `rc-arrow-${useId().replaceAll(":", "")}`;
   const view = MODES[mode];
-  const points = turnedSteps(steps).filter(view.include).map((step) => {
+  const points = turnedSteps(steps).filter((step) => view.include(step) && !(mode === "recexec" && step.name === "Cross")).map((step) => {
     const usual = comparison?.steps[steps.indexOf(step)];
-    const ux = usual ? view.usualX(usual) : null, uy = usual ? view.usualY(usual) : null;
+    const hasHistory = (usual?.series.filter((ms) => ms > 0).length ?? 0) >= 3;
+    const ux = usual && hasHistory ? view.usualX(usual) : null, uy = usual && hasHistory ? view.usualY(usual) : null;
     return { step, x: view.x(step), y: view.y(step), usual: ux !== null && uy !== null ? { x: ux, y: uy } : null };
   });
   if (points.length === 0) return <div className="rc-empty small faint">No turned steps to plot.</div>;
@@ -114,7 +115,18 @@ export function StepScatter({ steps, comparison, mode }: {
     return { moves, path };
   }).filter((curve) => curve.path.length > 1) : [];
 
+  const insightPoint = points.filter((p) => p.usual !== null)
+    .map((p) => ({ ...p, delta: p.y - p.usual!.y }))
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
+  const insightDetail = mode === "recexec"
+    ? insightPoint && insightPoint.step.name !== "Cross" ? ` with ${seconds(insightPoint.step.recognitionMs)}s recognition` : ""
+    : insightPoint ? ` at ${insightPoint.step.tps.toFixed(1)} TPS` : "";
+
   return (
+    <>
+    {insightPoint ? <p className="result-chart-takeaway" aria-live="polite">{insightPoint.delta === 0
+      ? `${insightPoint.step.name} ${mode === "thinkturn" ? "recognition" : "execution"} matched usual.`
+      : `${insightPoint.step.name} ${mode === "thinkturn" ? "recognition" : "execution"} was ${seconds(Math.abs(insightPoint.delta))}s ${insightPoint.delta > 0 ? "slower than" : "faster than"} usual${insightDetail}.`} Arrows point from usual to this solve.</p> : null}
     <svg className="rc-scatter" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={view.label}>
       <ArrowMarker id={marker} />
       {corners ? (
@@ -162,6 +174,7 @@ export function StepScatter({ steps, comparison, mode }: {
         );
       })}
     </svg>
+    </>
   );
 }
 

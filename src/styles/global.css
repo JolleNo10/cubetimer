@@ -497,6 +497,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; }
   .result-analysis-body { grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr); align-items: start; }
 }
 .result-charts { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.result-chart-takeaway { margin: 0; padding: 8px 10px; border-left: 2px solid var(--accent); background: color-mix(in oklab, var(--accent) 7%, transparent); font-size: 12px; line-height: 1.45; }
 .result-charts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .result-charts-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .result-charts-tabs button { padding: 4px 11px; }

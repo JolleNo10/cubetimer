@@ -27,6 +27,8 @@ export function SolveAnalysisReview({ solve, solves, analysis: suppliedAnalysis,
       <ReviewMetric label={"Pauses ≥250\u00a0ms"} value={String(analysis.pauses.length)} detail={`${formatTime(pauseMs)}s total`} />
       <ReviewMetric label="Longest pause" value={formatTime(analysis.pauses.length ? Math.max(...analysis.pauses.map((pause) => pause.durationMs)) : undefined)} />
     </div>
+    {isUsableCfopAnalysis(solve) ? <SolveCoachingInsight steps={analysis.steps} comparison={history.comparison} loading={history.loading}
+      onPracticeStep={onPracticeStep} /> : null}
     {analysis.stepsSkipped > 0 ? <div className="result-badge">{analysis.stepsSkipped} {analysis.stepsSkipped === 1 ? "step" : "steps"} skipped</div> : null}
     {analysis.turnsAfterSolution > 0 ? <div className="result-badge">{analysis.turnsAfterSolution} turns after the cube was solved</div> : null}
     {/* Chart beside the table when the panel is wide enough, above it otherwise. */}
@@ -38,8 +40,6 @@ export function SolveAnalysisReview({ solve, solves, analysis: suppliedAnalysis,
           comparison={history.comparison} caseSpread={history.spread} slim />
       </div>
     </div>
-    {isUsableCfopAnalysis(solve) ? <SolveCoachingInsight steps={analysis.steps} comparison={history.comparison} loading={history.loading}
-      onPracticeStep={onPracticeStep} /> : null}
     <p className="result-note">{RECOGNITION_NOTE}</p>
   </>;
 }

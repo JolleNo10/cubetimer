@@ -58,6 +58,23 @@ describe("Result charts", () => {
     expect(pressed[0].toLowerCase()).toBe(chart);
     expect(html.includes('aria-label="Scatter view"')).toBe(chart === "scatter");
     expect(html).toContain("Compare with");
+    expect(html).toContain("result-chart-takeaway");
+  });
+
+  it("explains the dial rings and scatter arrow", () => {
+    expect(charts("dial")).toContain("Inner ring = recognition");
+    expect(charts("scatter")).toContain("Arrows point from usual to this solve");
+    expect(charts("scatter")).toMatch(/(slower|faster) than usual/);
+  });
+
+  it("does not show comparison takeaways while history is loading", () => {
+    const controller = new Controller();
+    controller.settings.update((settings) => ({ ...settings, resultChart: "scatter" }));
+    const html = renderToStaticMarkup(<ControllerContext.Provider value={controller}>
+      <ResultCharts analysis={analysis} comparison={comparison} spread={spread} scope="event" loading onScope={() => {}} />
+    </ControllerContext.Provider>);
+    expect(html).not.toContain("Arrows point");
+    expect(html).not.toContain("result-charts-note");
   });
 
   it.each([["recexec", "Recognition against execution"], ["speed", "Turning speed against execution time"], ["thinkturn", "Turning speed against recognition"]] as const)(
