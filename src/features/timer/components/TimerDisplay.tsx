@@ -7,9 +7,9 @@ type Props = {
   /** True while the timer or Space is held before a manually timed solve. */
   holding: boolean;
   holdReady: boolean;
-  onPressStart: () => void;
-  onPressEnd: () => void;
-  onPressCancel: () => void;
+  onPressStart: (pointerId: number) => void;
+  onPressEnd: (pointerId: number) => void;
+  onPressCancel: (pointerId: number) => void;
 };
 
 export function TimerDisplay({
@@ -86,11 +86,11 @@ export function TimerDisplay({
           const stage = e.currentTarget.closest<HTMLElement>(".stage");
           if (stage) preventStopClickThrough(stage, e.pointerId);
         }
-        onPressStart();
+        onPressStart(e.pointerId);
       }}
-      onPointerUp={onPressEnd}
-      onPointerCancel={onPressCancel}
-      onPointerLeave={onPressCancel}
+      onPointerUp={(e) => onPressEnd(e.pointerId)}
+      onPointerCancel={(e) => onPressCancel(e.pointerId)}
+      onPointerLeave={(e) => onPressCancel(e.pointerId)}
       onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: "manipulation" }}
     >

@@ -50,8 +50,9 @@ export const SOLVE_CSV_COLUMNS: string[] = [
 ];
 
 export function looksLikeSolveCsv(text: string): boolean {
-  const firstLine = text.slice(0, 4096).split(/\r?\n/, 1)[0] ?? "";
-  return firstLine.startsWith("id,date,dnf,time,solving_method");
+  const firstLine = text.slice(0, 4096).replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] ?? "";
+  const header = parseCsvLine(firstLine);
+  return ["id", "date", "dnf", "time", "solving_method"].every((column, index) => header[index] === column);
 }
 
 /** The columns a row cannot be read without; the rest are filled in when missing. */
@@ -59,7 +60,8 @@ const REQUIRED_COLUMNS = ["id", "date", "dnf", "session_name", "timer_time", "so
 
 /** Reject a document that is not this export before anything is written from it. */
 export function assertSolveCsvHeader(headerLine: string | undefined): void {
-  const header = new Set(parseCsvLine(headerLine ?? ""));
+  const columns = parseCsvLine((headerLine ?? "").replace(/^\uFEFF/, ""));
+  const header = new Set(columns);
   if (!REQUIRED_COLUMNS.every((column) => header.has(column))) {
     throw new Error("This does not look like a solve-analysis CSV export.");
   }
@@ -227,6 +229,25 @@ export function parseSolveCsv(text: string, firstLine = 2): SolveCsvImport {
       return;
     }
     const sessionName = row.session_name || "Imported";
+    const dnf = row.dnf === "true";
+    const plus2 =
+      row.inspection_two_second_penalty === "true" ||
+      row.one_turn_away_two_second_penalty === "true";
+    const durationFields = [row.timer_time, row.solving_time, row.time].map((value) => value?.trim() ?? "");
+    const durationText = durationFields.find((value) => value !== "") ?? "";
+    const durationValue = durationText === "" ? Number.NaN : Number(durationText);
+    if (!dnf && (!Number.isFinite(durationValue) || durationValue < 0)) {
+      skipped.push({ line: index + firstLine, reason: "invalid duration" });
+      return;
+    }
+    // Older exports may contain only the effective `time` value. Remove its
+    // penalty so the app can retain raw solve duration and penalty separately.
+    const hasMeasuredDuration = durationFields[0] !== "" || durationFields[1] !== "";
+    const rawMs = dnf ? num(durationText) : durationValue - (plus2 && !hasMeasuredDuration ? 2000 : 0);
+    if (!dnf && rawMs < 0) {
+      skipped.push({ line: index + firstLine, reason: "invalid duration" });
+      return;
+    }
     // A stable id means importing the same file twice merges instead of duplicating.
     const sessionId = `import:${sessionName}`;
     const session = sessions.get(sessionId);
@@ -242,17 +263,12 @@ export function parseSolveCsv(text: string, firstLine = 2): SolveCsvImport {
     }
 
     const moves = parseTimedMoves(row.solution ?? "");
-    const dnf = row.dnf === "true";
-    const plus2 =
-      row.inspection_two_second_penalty === "true" ||
-      row.one_turn_away_two_second_penalty === "true";
-
     solves.push({
       id: row.id,
       sessionId,
       createdAt,
       // `timer_time` is what the cube measured; `time` already has the penalty in it.
-      rawMs: num(row.timer_time || row.solving_time || row.time),
+      rawMs,
       penalty: dnf ? "DNF" : plus2 ? "+2" : "none",
       scramble: row.scramble ?? "",
       source: "import",
@@ -367,7 +383,9 @@ export function solveToCsvRow(
     device_model: solve.device?.model ?? "",
     device_color_scheme: solve.device?.colorScheme ?? "",
     user: solve.user ?? "",
-    one_turn_away_two_second_penalty: String(solve.oneTurnAwayPenalty === true),
+    one_turn_away_two_second_penalty: String(
+      solve.penalty === "+2" && solve.oneTurnAwayPenalty === true,
+    ),
     inspection_two_second_penalty: String(
       solve.penalty === "+2" && solve.oneTurnAwayPenalty !== true,
     ),

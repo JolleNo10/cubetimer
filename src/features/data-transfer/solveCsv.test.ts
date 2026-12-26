@@ -10,7 +10,7 @@ import {
   solveCsvBatches,
   solveCsvLines,
 } from "./solveCsv";
-import { parseCsv } from "./csv";
+import { formatCsvLine, parseCsv, parseCsvLine } from "./csv";
 import { DEFAULT_EVENT_ID } from "../../cube/scramble";
 import type { Session, Solve } from "../../app/types";
 
@@ -34,6 +34,10 @@ describe("solve analysis CSV", () => {
     expect(parseSolveCsv(wrapped).solves.map((solve) => solve.id)).toEqual(parseSolveCsv(sample).solves.map((solve) => solve.id));
     expect(() => assertSolveCsvHeader("a,b,c")).toThrow("This does not look like a solve-analysis CSV export.");
     expect(() => assertSolveCsvHeader(undefined)).toThrow(/solve-analysis CSV/);
+    expect(looksLikeSolveCsv(`\uFEFF${solveCsvLines(sample)[0]}`)).toBe(true);
+    expect(() => assertSolveCsvHeader(`\uFEFF${solveCsvLines(sample)[0]}`)).not.toThrow();
+    expect(() => assertSolveCsvHeader(solveCsvLines(sample)[0].split(",").map((column) => `"${column}"`).join(","))).not.toThrow();
+    expect(parseSolveCsv(`\uFEFF${sample}`).solves).toHaveLength(5);
   });
 
   const { solves, sessions, skipped } = parseSolveCsv(sample);
@@ -138,6 +142,57 @@ describe("solve analysis CSV", () => {
         ).toBe(original[column]);
       }
     }
+  });
+});
+
+describe("CSV import validation", () => {
+  const baseSolve: Solve = {
+    id: "duration", sessionId: "session", createdAt: 1000, rawMs: 12000,
+    penalty: "none", scramble: "R U", source: "keyboard", moves: [],
+  };
+  const rowFor = (overrides: Record<string, string>) => {
+    const csv = formatSolveCsv([baseSolve], new Map([["session", "Duration"]]));
+    const [header, data] = csv.split("\n");
+    const columns = parseCsvLine(header);
+    const fields = parseCsvLine(data);
+    for (const [key, value] of Object.entries(overrides)) fields[columns.indexOf(key)] = value;
+    return `${header}\n${formatCsvLine(fields)}`;
+  };
+
+  it("skips missing and negative non-DNF durations without creating sessions", () => {
+    for (const duration of ["", "-1"]) {
+      const result = parseSolveCsv(rowFor({ timer_time: duration, solving_time: "", time: duration }));
+      expect(result.solves).toEqual([]);
+      expect(result.sessions).toEqual([]);
+      expect(result.skipped[0].reason).toBe("invalid duration");
+    }
+  });
+
+  it("preserves explicit zero duration and permits a blank DNF duration", () => {
+    const zero = parseSolveCsv(rowFor({ timer_time: "0", solving_time: "", time: "0" }));
+    expect(zero.solves[0].rawMs).toBe(0);
+    const dnf = parseSolveCsv(rowFor({ dnf: "true", timer_time: "", solving_time: "", time: "" }));
+    expect(dnf.solves[0].penalty).toBe("DNF");
+    expect(dnf.solves[0].rawMs).toBe(0);
+  });
+
+  it("subtracts +2 from legacy effective time and drops stale one-turn-away state", () => {
+    const legacy = parseSolveCsv(rowFor({
+      timer_time: "", solving_time: "", time: "14000",
+      inspection_two_second_penalty: "true", one_turn_away_two_second_penalty: "false",
+    }));
+    expect(legacy.solves[0].rawMs).toBe(12000);
+    expect(legacy.solves[0].penalty).toBe("+2");
+    const impossible = parseSolveCsv(rowFor({
+      timer_time: "", solving_time: "", time: "1000", inspection_two_second_penalty: "true",
+    }));
+    expect(impossible.solves).toEqual([]);
+    expect(impossible.sessions).toEqual([]);
+
+    const stale = { ...baseSolve, oneTurnAwayPenalty: true };
+    const roundTrip = parseSolveCsv(formatSolveCsv([stale], new Map([["session", "Duration"]])));
+    expect(roundTrip.solves[0].oneTurnAwayPenalty).toBeUndefined();
+    expect(roundTrip.solves[0].penalty).toBe("none");
   });
 });
 

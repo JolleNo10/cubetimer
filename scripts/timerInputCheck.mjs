@@ -61,6 +61,24 @@ try {
     if (await phase() !== 'scrambling') failures.push(event + ' started timing');
     await reset();
   }
+  // A second pointer cannot release or cancel the pointer that owns the hold.
+  await page.locator('.timer-card').dispatchEvent('pointerdown', { button: 0, pointerId: 1 });
+  await page.locator('.timer-card').dispatchEvent('pointerdown', { button: 0, pointerId: 2 });
+  await page.locator('.timer-card').dispatchEvent('pointerup', { pointerId: 2 });
+  await page.locator('.timer-card').dispatchEvent('pointerout', { pointerId: 2 });
+  await page.waitForTimeout(400);
+  assert.equal(await phase(), 'scrambling', 'secondary pointer must not release the active hold');
+  await page.locator('.timer-card').dispatchEvent('pointerup', { pointerId: 1 });
+  assert.equal(await phase(), 'solving', 'the owning pointer must release the active hold');
+  await reset();
+  // Space and pointer releases are independent even while both input devices are used.
+  await page.keyboard.down('Space');
+  await page.locator('.timer-card').dispatchEvent('pointerup', { pointerId: 3 });
+  await page.waitForTimeout(400);
+  assert.equal(await phase(), 'scrambling', 'unrelated pointer release must not release Space');
+  await page.keyboard.up('Space');
+  assert.equal(await phase(), 'solving');
+  await reset();
   // Cancelling before the threshold must also clear its pending timeout.
   await page.keyboard.down('Space');
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));

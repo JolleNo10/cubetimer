@@ -596,6 +596,7 @@ export class Controller {
   // ------------------------------------------------------------------ solves
 
   #solveUpdates = new Map<string, Promise<Solve>>();
+  #solveDeletes = new Map<string, Promise<void>>();
 
   async #findCorrectionSolve(id: string) {
     return this.sessions.get().solves.find(candidate => candidate.id === id) ?? await solveHistory.findSolve(id);
@@ -639,6 +640,9 @@ export class Controller {
   }
 
   async #mutateHistoricalSolve(solve: Solve, mutate: (current: Solve) => Promise<Solve>): Promise<Solve> {
+    if (this.#solveDeletes.has(solve.id)) {
+      return solve;
+    }
     const previous = this.#solveUpdates.get(solve.id);
     const operation = (async () => {
       const latest = previous ? await previous.catch(() => solve) : solve;
@@ -655,7 +659,16 @@ export class Controller {
     finally { if (this.#solveUpdates.get(solve.id) === operation) this.#solveUpdates.delete(solve.id); }
   }
 
-  async deleteSolve(id: string): Promise<void> {
+  deleteSolve(id: string): Promise<void> {
+    const existing = this.#solveDeletes.get(id);
+    if (existing) return existing;
+
+    const operation = this.#deleteSolve(id).finally(() => this.#solveDeletes.delete(id));
+    this.#solveDeletes.set(id, operation);
+    return operation;
+  }
+
+  async #deleteSolve(id: string): Promise<void> {
     await this.#solveUpdates.get(id)?.catch(() => undefined);
     try {
       await solveHistory.deleteSolve(id);

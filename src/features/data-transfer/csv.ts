@@ -78,6 +78,7 @@ export function parseCsv(text: string): Record<string, string>[] {
   const lines = splitCsvLines(text).filter((line) => line.trim().length > 0);
   if (lines.length === 0) return [];
   const header = parseCsvLine(lines[0]);
+  if (header.length > 0) header[0] = header[0].replace(/^\uFEFF/, "");
 
   return lines.slice(1).map((line) => {
     let fields = parseCsvLine(line);

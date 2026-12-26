@@ -70,6 +70,38 @@ describe("historical Solve mutations", () => {
     finish(); await editing; await deleting;
     expect(save.mock.invocationCallOrder[0]).toBeLessThan(remove.mock.invocationCallOrder[0]);
   });
+  it("blocks edits during deletion and shares duplicate delete requests", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const remove = vi.spyOn(db, "deleteSolve").mockReturnValue(pending);
+    const save = vi.spyOn(db, "saveSolve").mockResolvedValue();
+    const controller = new Controller(), historical = solve("historical", "B");
+
+    const deleting = controller.deleteSolve(historical.id);
+    const duplicate = controller.deleteSolve(historical.id);
+    expect(duplicate).toBe(deleting);
+    await Promise.resolve();
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    await expect(controller.updateHistoricalSolve(historical, { comment: "Too late" }))
+      .resolves.toEqual(historical);
+    await controller.updateSolve(historical.id, { comment: "Too late" });
+    expect(save).not.toHaveBeenCalled();
+
+    finish();
+    await deleting;
+    expect(controller.sessions.get().solves).toEqual([]);
+  });
+  it("allows edits after a failed deletion", async () => {
+    vi.spyOn(db, "deleteSolve").mockRejectedValueOnce(new Error("delete failed"));
+    const save = vi.spyOn(db, "saveSolve").mockResolvedValue();
+    const controller = new Controller(), historical = solve("historical", "B");
+
+    await expect(controller.deleteSolve(historical.id)).rejects.toThrow("delete failed");
+    await expect(controller.updateHistoricalSolve(historical, { comment: "Retry" }))
+      .resolves.toMatchObject({ comment: "Retry" });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
   it("does not publish failed persistence", async () => {
     vi.spyOn(db, "saveSolve").mockRejectedValue(new Error("write failed"));
     const controller = new Controller(), active = solve("active", "A");

@@ -196,15 +196,9 @@ export function App() {
    * tapping the timer, so the app works on a phone with no keyboard.
    */
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Hold state lives in refs as well as state: the handlers must not put side effects
-  // inside a React updater, and they must see the current value without re-binding.
-  const holdingRef = useRef(false);
+  // The owner ref is the synchronous hold state. State below only drives rendering.
   const holdReadyRef = useRef(false);
-
-  const setHoldingBoth = useCallback((value: boolean) => {
-    holdingRef.current = value;
-    setHolding(value);
-  }, []);
+  const holdOwnerRef = useRef<string | null>(null);
 
   const setHoldReadyBoth = useCallback((value: boolean) => {
     holdReadyRef.current = value;
@@ -214,9 +208,14 @@ export function App() {
   const cancelHold = useCallback(() => {
     if (holdTimer.current) clearTimeout(holdTimer.current);
     holdTimer.current = null;
-    setHoldingBoth(false);
+    setHolding(false);
     setHoldReadyBoth(false);
-  }, [setHoldingBoth, setHoldReadyBoth]);
+    holdOwnerRef.current = null;
+  }, [setHoldReadyBoth]);
+
+  const cancelOwnedHold = useCallback((owner: string) => {
+    if (holdOwnerRef.current === owner) cancelHold();
+  }, [cancelHold]);
 
   useEffect(() => {
     const hidden = () => { if (document.hidden) cancelHold(); };
@@ -233,7 +232,7 @@ export function App() {
     if (state.area !== "timer" || replaySolve || correctionPreview || correctionError || settingsOpen || connectionOpen) cancelHold();
   }, [cancelHold, state.area, replaySolve, correctionPreview, correctionError, settingsOpen, connectionOpen]);
 
-  const pressStart = useCallback(() => {
+  const pressStart = useCallback((owner: string) => {
     if (resultSolveId !== null) {
       closeResult();
       // Straight from the result into the next solve, unless the next scramble only
@@ -247,25 +246,27 @@ export function App() {
       if (current.solveSource === "keyboard") controller.startFromKeyboard();
       return;
     }
-    if (controller.hasCube || holdingRef.current) return;
-    setHoldingBoth(true);
+    if (controller.hasCube || holdOwnerRef.current !== null) return;
+    holdOwnerRef.current = owner;
+    setHolding(true);
     if (current.settings.holdToStart) {
       setHoldReadyBoth(false);
       holdTimer.current = setTimeout(() => setHoldReadyBoth(true), HOLD_MS);
     } else {
       setHoldReadyBoth(true);
     }
-  }, [closeResult, controller, resultSolveId, resumeTimerAfterTrainingReview, setHoldingBoth, setHoldReadyBoth]);
+  }, [closeResult, controller, resultSolveId, resumeTimerAfterTrainingReview, setHoldReadyBoth]);
 
-  const pressEnd = useCallback(() => {
+  const pressEnd = useCallback((owner: string) => {
+    if (holdOwnerRef.current !== owner) return;
+    holdOwnerRef.current = null;
     if (holdTimer.current) clearTimeout(holdTimer.current);
     holdTimer.current = null;
-    if (!holdingRef.current) return;
-    setHoldingBoth(false);
+    setHolding(false);
     const ready = holdReadyRef.current;
     setHoldReadyBoth(false);
     if (ready) controller.startFromKeyboard();
-  }, [controller, setHoldingBoth, setHoldReadyBoth]);
+  }, [controller, setHoldReadyBoth]);
 
   useEffect(() => {
     if (replaySolve || correctionPreview || correctionError || settingsOpen || connectionOpen) return;
@@ -310,13 +311,14 @@ export function App() {
       if (event.key !== " " || isToggle(event.target)) return;
       event.preventDefault();
       if (event.repeat) return;
-      pressStart();
+      pressStart("space");
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key !== " ") return;
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTextEntry(event.target) || isToggle(event.target)) { cancelHold(); return; }
-      pressEnd();
+      if (holdOwnerRef.current !== "space") return;
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTextEntry(event.target) || isToggle(event.target)) { cancelOwnedHold("space"); return; }
+      pressEnd("space");
     };
 
     window.addEventListener("keydown", onKeyDown);
@@ -325,7 +327,7 @@ export function App() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [cancelHold, closeResult, controller, pressStart, pressEnd, replaySolve, correctionPreview, correctionError, resultSolveId, settingsOpen, connectionOpen]);
+  }, [cancelHold, cancelOwnedHold, closeResult, controller, pressStart, pressEnd, replaySolve, correctionPreview, correctionError, resultSolveId, settingsOpen, connectionOpen]);
 
   useEffect(
     () =>
@@ -418,9 +420,9 @@ export function App() {
                 <TimerDisplay
                   holding={holding}
                   holdReady={holdReady}
-                  onPressStart={pressStart}
-                  onPressEnd={pressEnd}
-                  onPressCancel={cancelHold}
+                  onPressStart={(pointerId) => pressStart(`pointer:${pointerId}`)}
+                  onPressEnd={(pointerId) => pressEnd(`pointer:${pointerId}`)}
+                  onPressCancel={(pointerId) => cancelOwnedHold(`pointer:${pointerId}`)}
                 />
                 <TimerCubeStage />
               </>
