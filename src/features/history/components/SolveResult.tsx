@@ -1,5 +1,5 @@
 import { SolveActions } from "./SolveActions";
-import { effectiveCfopAnalysis } from "../../../app/solveAnalysis";
+import { effectiveCfopAnalysis, isUsableCfopAnalysis } from "../../../app/solveAnalysis";
 import { SolveOutlierNotice } from "./SolveOutlierNotice";
 import { SolveAnalysisReview } from "./SolveAnalysisReview";
 import { type SolveStep } from "../../../cube/analysis";
@@ -41,6 +41,7 @@ export function SolveResult({
         <div>
           <div className="result-title-row">
             <div className="panel-title">Result</div>
+            {solve.moves.length > 0 ? <button className="primary result-review-button" title={isUsableCfopAnalysis(solve) ? "Replay the solve, step by step, with better ways to have done each step" : "Replay the solve"} onClick={() => onReplay(solve)}>Review</button> : null}
             <SolveOutlierNotice solve={solve} />
             {slowSolve ? <span className="phase-case muted">slow solve</span> : null}
             {!slowSolve && solve.replay ? <span className="phase-case muted">replay</span> : null}
@@ -72,7 +73,7 @@ export function SolveResult({
           ) : null}
         </div>
 
-        <SolveActions solve={solve} onUpdate={changes => controller.updateSolve(solve.id, changes)} onReplay={onReplay}
+        <SolveActions solve={solve} showReviewAction={false} onUpdate={changes => controller.updateSolve(solve.id, changes)} onReplay={onReplay}
           onAttemptCorrection={onAttemptCorrection ? () => onAttemptCorrection(solve) : undefined} onUndoCorrection={() => controller.clearCfopCorrection(solve.id)}
           onSolveAgain={() => { controller.replayScramble(solve.scramble, solve.scrambleProvider); onContinue({ resumeTimer: false }); }}
           onDelete={() => controller.deleteSolve(solve.id)} />

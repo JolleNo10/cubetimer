@@ -138,7 +138,7 @@ High-frequency or narrowly scoped events should not require unrelated applicatio
 
 - which result is open;
 - selected historical solve;
-- replay dialog state;
+- replay state, shown inline from the Timer result and in a dialog from Statistics;
 - analysis dialog state;
 - temporary return context when entering Training from a result or replay.
 

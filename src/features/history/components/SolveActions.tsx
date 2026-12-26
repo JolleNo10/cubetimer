@@ -5,7 +5,7 @@ const PENALTIES: { value: Penalty; label: string }[] = [
 ];
 
 /** Solve-management presentation; persistence and navigation belong to callers. */
-export function SolveActions({ solve, onUpdate, onReplay, onSolveAgain, onDelete, onAttemptCorrection, onUndoCorrection }: {
+export function SolveActions({ solve, onUpdate, onReplay, onSolveAgain, onDelete, onAttemptCorrection, onUndoCorrection, showReviewAction = true }: {
   solve: Solve;
   onUpdate: (changes: Partial<Solve>) => void | Promise<unknown>;
   onReplay: (solve: Solve) => void;
@@ -13,6 +13,7 @@ export function SolveActions({ solve, onUpdate, onReplay, onSolveAgain, onDelete
   onDelete: () => void | Promise<unknown>;
   onAttemptCorrection?: () => void;
   onUndoCorrection?: () => void | Promise<unknown>;
+  showReviewAction?: boolean;
 }) {
   const analysis = effectiveCfopAnalysis(solve);
   const canReplay = solve.moves.length > 0;
@@ -47,10 +48,10 @@ export function SolveActions({ solve, onUpdate, onReplay, onSolveAgain, onDelete
             onClick={() => void onUpdate({ cfopAnalysisExcluded: solve.cfopAnalysisExcluded ? undefined : true })}>
             {solve.cfopAnalysisExcluded ? "Undo CFOP exclusion" : "Mark CFOP wrong"}
           </button> : null}
-          <button className="ghost" disabled={!canReplay} onClick={() => onReplay(solve)}
+          {showReviewAction ? <button className="ghost" disabled={!canReplay} onClick={() => onReplay(solve)}
             title={canAnalyse ? "Replay the solve, step by step, with better ways to have done each step" : "Replay the solve"}>
             Review
-          </button>
+          </button> : null}
           <button
             className="ghost"
             onClick={onSolveAgain}

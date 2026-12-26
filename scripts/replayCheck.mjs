@@ -43,10 +43,14 @@ const startTimes = durations.map((_, i) =>
 console.log("step durations:", durations.join(", "));
 console.log("expected start times:", startTimes.map((t) => t.toFixed(2)).join(", "));
 
-await page.locator(".solve-result").getByRole("button", { name: "Review", exact: true }).click();
+const reviewButton = page.locator(".solve-result").getByRole("button", { name: "Review", exact: true });
+const buttonBox = await reviewButton.boundingBox();
+const headBox = await page.locator(".solve-result .result-head").boundingBox();
+check("desktop Review is centered in the result header", Math.abs((buttonBox.x + buttonBox.width / 2) - (headBox.x + headBox.width / 2)) <= 12, JSON.stringify({ buttonBox, headBox }));
+await reviewButton.click();
 await page.waitForTimeout(900);
 
-const dialog = page.getByRole("dialog", { name: "Solve review" });
+const dialog = page.getByRole("region", { name: "Solve review" });
 const replayBreakdown = dialog.locator(".replay-steps .detailed-breakdown");
 const replayRows = replayBreakdown.locator(".phase-row");
 check("the replay shows the breakdown", await replayRows.count() === 7);
@@ -109,7 +113,7 @@ check(
 );
 const playingAnnotation = await page.evaluate(() => {
   const element = document.querySelector(".replay-steps .phase-move.current");
-  const pause = Array.from(document.querySelectorAll(".replay-dialog button"))
+  const pause = Array.from(document.querySelectorAll(".replay-inline button"))
     .find((button) => button.textContent?.trim() === "Pause");
   if (!element || !pause) throw new Error("Could not capture the playing annotation");
   const result = {
@@ -120,7 +124,7 @@ const playingAnnotation = await page.evaluate(() => {
   return result;
 });
 await page.waitForFunction(
-  () => Array.from(document.querySelectorAll(".replay-dialog button"))
+  () => Array.from(document.querySelectorAll(".replay-inline button"))
     .some((button) => button.textContent?.trim() === "Play"),
 );
 const pausedAnnotation = await annotation();
@@ -209,13 +213,13 @@ if (f2lTarget !== -1 && playerBeforeFocus) {
   await replayRows.nth(f2lTarget).click();
   await page.waitForTimeout(350);
   const sameAfterF2l = await playerBeforeFocus.evaluate((element) =>
-    element === document.querySelector(".replay-dialog twisty-player"));
+    element === document.querySelector(".replay-inline twisty-player"));
   check("entering F2L keeps the same twisty-player", sameAfterF2l);
 
   await replayRows.nth(0).click();
   await page.waitForTimeout(350);
   const sameAfterLeavingF2l = await playerBeforeFocus.evaluate((element) =>
-    element === document.querySelector(".replay-dialog twisty-player"));
+    element === document.querySelector(".replay-inline twisty-player"));
   check("leaving F2L keeps the same twisty-player", sameAfterLeavingF2l);
 }
 

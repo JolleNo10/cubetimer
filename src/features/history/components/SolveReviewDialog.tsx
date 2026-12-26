@@ -62,12 +62,16 @@ export function SolveReviewDialog({
   onTrainStep,
   initialView,
   correctionPreview,
+  inline = false,
+  keyboardEnabled = true,
 }: {
   solve: Solve;
   onClose: () => void;
   onTrainStep?: (step: SolveStep, view: ReplayViewState) => void;
   initialView?: ReplayViewState;
   correctionPreview?: { analysis: SolveAnalysis; onApply: () => Promise<boolean> };
+  inline?: boolean;
+  keyboardEnabled?: boolean;
 }) {
   const { date } = useDateTimeFormat();
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -315,6 +319,7 @@ export function SolveReviewDialog({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!keyboardEnabled) return;
       if (e.key === "Escape") {
         if (preview) endPreview(); else onClose();
         return;
@@ -338,17 +343,17 @@ export function SolveReviewDialog({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, onClose, navigate, actions.length, togglePlaying, preview, endPreview]);
+  }, [index, onClose, navigate, actions.length, togglePlaying, preview, endPreview, keyboardEnabled]);
 
   const atMs = index === 0 ? 0 : (actions[index - 1]?.playbackTimeMs ?? 0);
 
   return (
-    <div className="backdrop" onClick={onClose}>
+    <div className={inline ? "replay-inline" : "backdrop"} onClick={inline ? undefined : onClose}>
       <div
-        className="dialog wide replay-dialog"
+        className={`dialog wide replay-dialog${inline ? " replay-inline-dialog" : ""}`}
         onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
+        role={inline ? "region" : "dialog"}
+        aria-modal={inline ? undefined : true}
         aria-label="Solve review"
       >
         <div className="dialog-head">
@@ -359,8 +364,8 @@ export function SolveReviewDialog({
               {date(solve.createdAt)}
             </span>
           </div>
-          <button className="ghost" onClick={onClose} aria-label="Close">
-            ×
+          <button className="ghost" onClick={onClose} aria-label={inline ? "Back to result" : "Close"}>
+            {inline ? "Back to result" : "×"}
           </button>
         </div>
         <div className="dialog-body replay-body">
@@ -473,6 +478,11 @@ export function SolveReviewDialog({
           {solve.analysis ? (
             <div className="replay-steps">
               {!correctionPreview ? <CfopAnalysisWarning solve={storedSolve} /> : null}
+              {inline && canInterpret ? (
+                <SolveReviewPanel solve={solve} analysis={solve.analysis} activeStep={activeStep}
+                  correctionPreview={!!correctionPreview}
+                  onPreview={showAlternative} />
+              ) : null}
               <div className="panel-title" style={{ marginBottom: 8 }}>
                 Breakdown
               </div>
@@ -491,7 +501,7 @@ export function SolveReviewDialog({
               <div className="small faint" style={{ marginTop: 10 }}>
                 Pick a step to jump to the moment it began.
               </div>
-              {canInterpret ? (
+              {!inline && canInterpret ? (
                 <SolveReviewPanel solve={solve} analysis={solve.analysis} activeStep={activeStep}
                   correctionPreview={!!correctionPreview}
                   onPreview={showAlternative} />

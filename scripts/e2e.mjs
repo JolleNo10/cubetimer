@@ -269,12 +269,20 @@ await page.setViewportSize({ width: 1440, height: 900 });
 
 await page.screenshot({ path: "/tmp/e2e.png" });
 
-// Review dialog: the replay, and how each step could have gone better.
+// Inline Review keeps replay on the main timer screen.
+await page.locator(".solve-result").getByRole("button", { name: "Review", exact: true }).click();
+check("desktop Review opens inline", await page.getByRole("region", { name: "Solve review" }).count() === 1);
+check("desktop Review shows cube and suggestions", await page.locator(".replay-cube-host").isVisible() && await page.locator(".review-panel").isVisible());
+check("desktop Review has no review modal", await page.getByRole("dialog", { name: "Solve review" }).count() === 0 && await page.locator(".backdrop .replay-inline").count() === 0);
+await page.getByRole("button", { name: "Back to result" }).click();
 await page.setViewportSize({ width: 390, height: 844 });
 await page.locator(".solve-result").getByRole("button", { name: "Review", exact: true }).click();
 await page.waitForTimeout(1200);
-check("the review opens", await page.getByRole("dialog", { name: "Solve review" }).count() === 1);
-await checkMobileDialog("mobile Review", ".replay-dialog");
+check("the review opens inline", await page.getByRole("region", { name: "Solve review" }).count() === 1);
+check("the review has no modal backdrop", await page.locator(".backdrop .replay-inline").count() === 0 && await page.getByRole("dialog", { name: "Solve review" }).count() === 0);
+check("mobile Review stays inline", await page.locator(".replay-inline").count() === 1);
+const inlineBox = await page.locator(".replay-inline").boundingBox();
+check("mobile Review fits the viewport", inlineBox.x >= 0 && inlineBox.x + inlineBox.width <= 390, JSON.stringify(inlineBox));
 await checkControlsFit("mobile Replay transport fits", ".replay-transport button, .replay-transport select, .replay-time");
 const replayCube = await page.locator(".replay-cube-host").boundingBox();
 check("mobile Replay cube has a usable size", replayCube.width >= 240 && replayCube.height >= 180 && replayCube.height < 350, JSON.stringify(replayCube));
@@ -294,7 +302,8 @@ await page.getByRole("button", { name: "Back to your solve" }).click();
 await page.waitForTimeout(600);
 check("mobile Review returns to the solve", await page.getByRole("button", { name: "Back to your solve" }).count() === 0);
 await page.screenshot({ path: "/tmp/e2e-review.png" });
-await page.locator(".dialog").getByRole("button", { name: "Close" }).click();
+await page.getByRole("button", { name: "Back to result" }).click();
+check("Back to result restores the solve result", await page.locator(".solve-result").count() === 1);
 
 await page.locator(".next-scramble-panel").getByRole("button", { name: "Next solve", exact: true }).click();
 check("Next solve closes the Result", await result.count() === 0);

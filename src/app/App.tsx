@@ -333,17 +333,39 @@ export function App() {
   useEffect(
     () =>
       controller.onSolveRecorded((solve) => {
+        setReplaySolve(null);
+        setReplayInitialView(null);
         setSelectedId(null);
         setResultSolveId(solve.id);
       }),
     [controller],
   );
 
+  const inlineReview = replayOrigin === "timer" && !!replaySolve;
+  const review = replaySolve ? <SolveReviewDialog
+    inline={replayOrigin === "timer"}
+    keyboardEnabled={!settingsOpen && !connectionOpen && !correctionPreview && !correctionError}
+    solve={state.solves.find(solve => solve.id === replaySolve.id) ?? replaySolve}
+    initialView={replayInitialView ?? undefined}
+    onClose={() => { setReplaySolve(null); setReplayInitialView(null); }}
+    onTrainStep={replayOrigin === "timer" ? (step, view) => {
+      setTrainingReturnView({ kind: "replay", solveId: replaySolve.id, replay: view });
+      setReplayInitialView(null);
+      setResumeTimerAfterTrainingReview(false);
+      void controller.practiceSolveStep(replaySolve, step);
+      setReplaySolve(null);
+      setResultSolveId(null);
+    } : undefined}
+  /> : null;
+
   useEffect(
     () => controller.onCubeMove(() => {
-      if (!resumeTimerAfterTrainingReview) setResultSolveId(null);
+      if (!resumeTimerAfterTrainingReview) {
+        setResultSolveId(null);
+        if (replayOrigin === "timer") { setReplaySolve(null); setReplayInitialView(null); }
+      }
     }),
-    [controller, resumeTimerAfterTrainingReview],
+    [controller, resumeTimerAfterTrainingReview, replayOrigin],
   );
 
   if (!state.ready) {
@@ -375,8 +397,9 @@ export function App() {
             solves={state.solves}
             selectedId={selectedSolve?.id ?? null}
             onSelect={(solve) => {
-              setTrainingReturnView(null);
+              setReplaySolve(null);
               setReplayInitialView(null);
+              setTrainingReturnView(null);
               setResumeTimerAfterTrainingReview(false);
               setSelectedId(solve.id);
               setResultSolveId(solve.id);
@@ -393,10 +416,10 @@ export function App() {
               </button>
             </div>
           ) : null}
-          {resultSolve ? <NextScramblePreview onContinue={() => closeResult()} /> : <ScramblePanel />}
+          {resultSolve && !inlineReview ? <NextScramblePreview onContinue={() => closeResult()} /> : inlineReview ? null : <ScramblePanel />}
           {!resultSolve ? <TimerCoachPanel /> : null}
-          <div className="stage">
-            {resultSolve ? (
+          <div className={`stage${inlineReview ? " stage-review-inline" : ""}`}>
+            {inlineReview ? review : resultSolve ? (
               <SolveResult
                 solve={resultSolve}
                 solves={state.solves}
@@ -431,9 +454,7 @@ export function App() {
           </div>
         </div>
 
-        <div className="column right">
-          <StatsPanel solves={state.solves} onOpenStatistics={openStatistics} />
-        </div>
+        {!inlineReview ? <div className="column right"><StatsPanel solves={state.solves} onOpenStatistics={openStatistics} /></div> : null}
       </div>}
 
       <ConnectionPanel open={connectionOpen} onClose={() => setConnectionOpen(false)} />
@@ -456,28 +477,7 @@ export function App() {
         } }}
         onClose={() => setCorrectionPreview(null)}
       /> : null}
-      {replaySolve ? (
-        <SolveReviewDialog
-          solve={state.solves.find(solve => solve.id === replaySolve.id) ?? replaySolve}
-          initialView={replayInitialView ?? undefined}
-          onClose={() => {
-            setReplaySolve(null);
-            setReplayInitialView(null);
-          }}
-          onTrainStep={replayOrigin === "statistics" ? undefined : (step, view) => {
-            setTrainingReturnView({
-              kind: "replay",
-              solveId: replaySolve.id,
-              replay: view,
-            });
-            setReplayInitialView(null);
-            setResumeTimerAfterTrainingReview(false);
-            void controller.practiceSolveStep(replaySolve, step);
-            setReplaySolve(null);
-            setResultSolveId(null);
-          }}
-        />
-      ) : null}
+      {replaySolve && replayOrigin !== "timer" ? review : null}
     </div>
   );
 }
