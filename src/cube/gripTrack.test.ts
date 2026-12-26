@@ -450,6 +450,27 @@ describe("drift", () => {
     expect(tracked.orientations).toEqual(moves.map(() => trueGrip.orientation));
   });
 
+  it("ignores an isolated bad boundary sample", () => {
+    const { moves, readings, trueGrip } = driftingSolve(24, 12);
+    const noisy = [...readings];
+    noisy[6] = grip("z2 y").pose;
+    const tracked = trackGrip({ moves, readings: noisy, reference: REFERENCE, crossFace: "U", boundaries: [0, 6, 11] });
+    expect(tracked.orientations).toEqual(moves.map(() => trueGrip.orientation));
+  });
+
+  it("handles boundaries with no neighboring gyro samples", () => {
+    const moves = Array.from({ length: 4 }, (_, i) => ({ move: "R", t: i * 150 }));
+    expect(() => trackGrip({ moves, readings: [null, null, null, null], reference: REFERENCE, crossFace: "U", boundaries: [0, 2] })).not.toThrow();
+  });
+
+  it("corrects gradual yaw drift across frequent boundaries", () => {
+    const moves = Array.from({ length: 24 }, (_, i) => ({ move: "R", t: i * 150 }));
+    const trueGrip = grip("z2");
+    const readings = moves.map((_, i) => multiply(trueGrip.pose, aboutAxis([0, 1, 0], i * 4)));
+    const tracked = trackGrip({ moves, readings, reference: REFERENCE, crossFace: "U", boundaries: everySixth(moves.length) });
+    expect(tracked.orientations).toEqual(moves.map(() => trueGrip.orientation));
+  });
+
   it("leaves an honest reading alone", () => {
     const moves = Array.from({ length: 12 }, (_, i) => ({ move: "R", t: i * 150 }));
     const steady = grip("z2");
@@ -474,15 +495,11 @@ describe("drift", () => {
       // happens to the reading, not to the cube: the solver's y comes first.
       return grip("z2 y x2").pose;
     });
-    const tracked = trackGrip({
-      moves,
-      readings,
-      reference: REFERENCE,
-      crossFace: "U",
-      boundaries: [0, 7, 11],
-    });
-    expect(tracked.orientations[0]).toEqual(grip("z2").orientation);
-    expect(tracked.orientations[11]).toEqual(grip("z2 y").orientation);
+    for (const boundaries of [[0, 4, 11], [0, 7, 11]]) {
+      const tracked = trackGrip({ moves, readings, reference: REFERENCE, crossFace: "U", boundaries });
+      expect(tracked.orientations[0]).toEqual(grip("z2").orientation);
+      expect(tracked.orientations[11]).toEqual(grip("z2 y").orientation);
+    }
   });
 });
 

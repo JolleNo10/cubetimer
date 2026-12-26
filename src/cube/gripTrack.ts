@@ -141,19 +141,23 @@ function steadiestBottom(
   return winners.length === 1 ? winners[0][0] : null;
 }
 
-/** Corrections smaller than this are the ordinary wobble of a hand, not drift. */
-const DRIFT_THRESHOLD = 1e-6;
+/** Small pose differences are sensor noise, not a calibration change. */
+const DRIFT_DEADBAND_RADIANS = (12 * Math.PI) / 180;
+const DRIFT_CORROBORATION_RADIUS = 2;
 
 function dot(a: Quat, b: Quat): number {
   return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 }
 
+function angularDistance(a: Quat, b: Quat): number {
+  return 2 * Math.acos(Math.min(1, Math.abs(dot(a, b))));
+}
+
 /**
- * The first boundary whose reading disagrees with what the solve says was true.
+ * The first boundary with a corroborated change in the gyro reference.
  *
- * A boundary is a place where the grip is known independently of the gyroscope, so
- * the difference between what was read there and what was held is exactly how far
- * the gyroscope has wandered. `null` once every boundary agrees.
+ * The boundary supplies the known bottom face. The path supplies a likely full grip,
+ * while nearby residuals establish whether a changed reference is sustained.
  */
 function firstDrift(
   readings: readonly (Quat | null)[],
@@ -162,15 +166,32 @@ function firstDrift(
   path: readonly number[],
 ): { index: number; correction: Quat } | null {
   for (const index of [...anchors].sort((a, b) => a - b)) {
-    const pose = readings[index];
-    if (!pose) continue;
-    // The reference that would have read this pose as the grip actually held.
-    const correction = normalize(
-      multiply(pose, conjugate(ORIENTATION_QUATS[path[index]])),
-    );
-    if (1 - Math.abs(dot(correction, references[index])) > DRIFT_THRESHOLD) {
-      return { index, correction };
+    // A single boundary sample can be caught mid-turn or be a bad sensor read. Check
+    // nearby samples against the selected path and only re-aim when at least two
+    // agree on a substantial reference change.
+    const residuals: { index: number; pose: Quat }[] = [];
+    for (let i = Math.max(0, index - DRIFT_CORROBORATION_RADIUS); i <= Math.min(path.length - 1, index + DRIFT_CORROBORATION_RADIUS); i++) {
+      const pose = readings[i];
+      if (pose) residuals.push({ index: i, pose: normalize(multiply(pose, conjugate(ORIENTATION_QUATS[path[i]]))) });
     }
+    if (residuals.length < 2) continue;
+    const current = references[index];
+    // Cluster all residuals so a genuine step change at the boundary can win by
+    // having the larger side of the neighborhood. Resolve equal clusters by fit,
+    // then by choosing the cluster closest to the boundary.
+    const candidates = residuals.map(({ index: candidateIndex, pose }) => {
+      const members = residuals.filter(({ pose: other }) => angularDistance(pose, other) <= (20 * Math.PI) / 180);
+      return {
+        pose,
+        count: members.length,
+        distance: members.reduce((sum, { pose: other }) => sum + angularDistance(pose, other), 0),
+        boundaryDistance: Math.abs(candidateIndex - index),
+      };
+    }).sort((a, b) => b.count - a.count || a.distance - b.distance || a.boundaryDistance - b.boundaryDistance);
+    const { pose: best, count: bestCount } = candidates[0];
+    const majority = bestCount > residuals.length / 2;
+    const changed = angularDistance(best, current) >= DRIFT_DEADBAND_RADIANS;
+    if (bestCount >= 2 && majority && changed) return { index, correction: best };
   }
   return null;
 }
@@ -268,25 +289,19 @@ export function trackGrip(input: GripTrackInput): GripTrack {
   };
 
   // Holding the cross face down keeps the cube the right way up, but it says nothing
-  // about which way it is facing — and a reading that has wandered takes every later
-  // rotation with it, so a `y` the solver really made goes unheard. What a boundary
-  // knows is the grip at that move; the gap between that and what was read there is
-  // the wander itself, so re-aim the reference at it and read the solve again.
+  // about which way it is facing. Nearby residual consensus lets sustained yaw drift
+  // move the reference while leaving one bad boundary sample alone.
   //
-  // One boundary at a time, earliest first. Correcting from all of them at once does
-  // not work: the first read of a drifted solve has the boundaries disagreeing with
-  // each other, and that disagreement would be set in stone. Fixing the earliest
-  // usually brings the rest good on its own.
+  // Apply one corroborated correction at a time, earliest first. Re-solving after
+  // each update lets later boundaries be interpreted in the corrected reference.
   let references: Quat[] = moves.map(() => reference);
   let emission = emissionFor(references);
   let path = solve(emission);
   for (let fixes = 0; fixes <= anchors.size; fixes++) {
     const drift = firstDrift(readings, references, anchors, path);
     if (!drift) break;
-    // Carried forward, never back. Whatever the gyroscope has lost it stays lost, so
-    // the correction holds until a later boundary revises it — while a step whose
-    // readings were honest is left alone rather than spoiled by a drift that only set
-    // in at its end.
+    // Carry the reference forward from the confirmed change, then solve again so
+    // later real cube rotations remain visible in the reconstructed path.
     references = references.map((was, i) => (i >= drift.index ? drift.correction : was));
     emission = emissionFor(references);
     path = solve(emission);
