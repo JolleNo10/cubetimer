@@ -506,6 +506,7 @@ export function SolveReviewDialog({
         {inline && canInterpret && solve.analysis ? (
           <div className="replay-inline-suggestions">
             <SolveReviewPanel solve={solve} analysis={solve.analysis} activeStep={activeStep}
+              inline
               correctionPreview={!!correctionPreview}
               onPreview={showAlternative} />
           </div>

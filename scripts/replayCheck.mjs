@@ -59,12 +59,21 @@ const breakdownBox = await dialog.locator(".replay-steps").boundingBox();
 const firstRowBox = await replayRows.first().boundingBox();
 const suggestions = dialog.locator(".replay-inline-suggestions");
 const suggestionCount = await suggestions.count();
-const suggestionsBox = suggestionCount ? await suggestions.boundingBox() : null;
+const summaryBox = suggestionCount ? await dialog.locator(".review-summary").boundingBox() : null;
 const viewportHeight = page.viewportSize().height;
 check("breakdown opens beside the cube", breakdownBox.x >= replayMainBox.x + replayMainBox.width - 8, JSON.stringify({ replayMainBox, breakdownBox }));
 check("the first breakdown row is fully visible at open", firstRowBox.y >= 0 && firstRowBox.y + firstRowBox.height <= viewportHeight, JSON.stringify(firstRowBox));
-if (suggestionCount) check("suggestions follow cube, controls and breakdown", suggestionsBox.y >= breakdownBox.y + breakdownBox.height - 8 && suggestionsBox.y >= replayMainBox.y + replayMainBox.height - 8,
-  JSON.stringify({ replayMainBox, breakdownBox, suggestionsBox }));
+if (suggestionCount) check("whole-solve summary follows cube, controls and breakdown", summaryBox.y >= breakdownBox.y + breakdownBox.height - 8 && summaryBox.y >= replayMainBox.y + replayMainBox.height - 8,
+  JSON.stringify({ replayMainBox, breakdownBox, summaryBox }));
+const liveStep = dialog.locator('.review-panel-inline .review-section[aria-label$="review"]');
+if (suggestionCount) {
+  const firstActiveName = (await replayBreakdown.locator(".phase-row.active .phase-name").innerText()).trim();
+  const liveDetailBox = await liveStep.locator(".review-did").boundingBox();
+  check("live step analysis is visible beside the cube", await liveStep.isVisible()
+    && liveDetailBox.y >= 0 && liveDetailBox.y + liveDetailBox.height <= viewportHeight
+    && (await liveStep.locator(".panel-title").innerText()).trim().toLowerCase() === firstActiveName.toLowerCase(),
+    `${firstActiveName}: ${JSON.stringify(liveDetailBox)}`);
+}
 const replayHeading = (await replayBreakdown.locator(".detailed-step-heading").innerText()).trim();
 check(
   "the replay has the detailed breakdown headings",
@@ -210,6 +219,11 @@ if (scrubTarget !== -1) {
   const scrubTargetRow = replayRows.nth(scrubTarget);
   const scrubTargetName = (await scrubTargetRow.locator(".phase-name").innerText()).trim();
   await scrubTargetRow.click();
+  if (suggestionCount) {
+    await page.waitForTimeout(100);
+    check("live step analysis follows a step jump", (await liveStep.locator(".panel-title").innerText()).trim().toLowerCase() === scrubTargetName.toLowerCase(),
+      (await liveStep.innerText()).slice(0, 100));
+  }
   const scrubTargetPosition = await scrubber.inputValue();
   await replayRows.nth(0).click();
   await scrubber.fill(scrubTargetPosition);

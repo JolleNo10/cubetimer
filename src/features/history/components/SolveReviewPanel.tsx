@@ -63,12 +63,14 @@ export function SolveReviewPanel({
   activeStep,
   onPreview,
   correctionPreview = false,
+  inline = false,
 }: {
   solve: Solve;
   analysis: SolveAnalysis;
   activeStep: number;
   onPreview: (preview: ReviewPreview) => void;
   correctionPreview?: boolean;
+  inline?: boolean;
 }) {
   const analysis = correctionPreview ? suppliedAnalysis : effectiveCfopAnalysis(solve) ?? suppliedAnalysis;
   const { result, done, total, failed } = useAlternatives(solve, analysis, correctionPreview);
@@ -78,16 +80,17 @@ export function SolveReviewPanel({
     onPreview({ label, fromMove, cubeMoves: alternative.cubeMoves, alg: alternative.alg });
 
   return (
-    <div className="review-panel">
+    <div className={`review-panel${inline ? " review-panel-inline" : ""}`}>
+      <div className="review-summary">
       {result ? <GripLabel bottom={result.grip.bottom} front={result.grip.front}
         prefix="Sequences are written as you held the cube:" /> : null}
       {failed ? <div className="notice error">{failed}</div> : null}
       {!result && !failed ? <div className="small faint">Looking for better solutions… {done} of {total}</div> : null}
 
       {result ? <SolveSummary result={result} onPlay={play} /> : null}
-
+      </div>
       {step ? (
-        <section className="review-section" aria-label={`${step.name} review`}>
+        <section key={inline ? step.name : undefined} className="review-section" aria-label={`${step.name} review`}>
           <div className="panel-title">{step.name}</div>
           <WhatYouDid step={step} analysis={analysis} />
           {better ? <Better step={step} better={better} result={result!} onPlay={play} />
@@ -209,7 +212,7 @@ function Better({ step, better, result, onPlay }: {
     <div className="review-better">
       <div className="small dim">What would have been better</div>
       {step.name === "Cross" && result.cross ? (
-        <div className="small faint">See the best cross and XCross above.</div>
+        <div className="small faint">See the whole-solve summary for the best cross and XCross.</div>
       ) : null}
       {sameResult.best && better.sameResultMoves ? (
         <AlternativeLine label="Same result, shorter" used={sameResult.used}
