@@ -11,6 +11,12 @@ export function PwaSettings() {
     registered: pwa.offlineReady ? "Offline files installed." : pwa.error ? "Offline files are not installed yet." : "Installing offline files...",
   };
   return <>
+    <p className="small"><strong>Install on iPhone</strong></p>
+    <ol className="small faint pwa-install-steps">
+      <li>Open Cubetimer in Safari.</li>
+      <li>Tap Share, then Add to Home Screen.</li>
+      <li>If shown, turn on Open as Web App, then tap Add.</li>
+    </ol>
     <p className="small faint">
       After the offline files finish installing online, Cubetimer works without internet.
       Bluetooth stays local. On iPhone, use Bluefy for smart-cube connections;

@@ -94,6 +94,8 @@ it("explains automatic offline use, Bluefy capability and local-history backups"
   expect(html).toContain("Offline app and updates");
   expect(html).toContain("Check for update");
   expect(html).toContain("Bluefy");
+  expect(html).toContain("Install on iPhone");
+  expect(html).toContain("Open as Web App");
   expect(html).toContain("JSON backup regularly");
   expect(html).not.toContain("Offline mode");
 });
