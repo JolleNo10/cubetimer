@@ -12,7 +12,7 @@ import { caseSpread, compareSolveToHistory } from "../../../statistics/state/sta
  */
 export function useResultHistory(solve: Solve, solves: readonly Solve[]) {
   const controller = useController();
-  const { slowSolveThreshold, slowSolveHandling } = useSettings();
+  const { slowSolveThreshold, slowSolveHandling, resultChart } = useSettings();
   const { sessions } = useSessionState();
   const scope: CompareScope = sessions.find((session) => session.id === solve.sessionId)?.compareScope ?? "session";
   const [history, setHistory] = useState<{ solveId: string; solves: Solve[]; sessions: Session[] } | null>(null);
@@ -28,7 +28,7 @@ export function useResultHistory(solve: Solve, solves: readonly Solve[]) {
 
   const wide = scope === "event" && history?.solveId === solve.id ? history : null;
   const loading = scope === "event" && wide === null;
-  return useMemo(() => {
+  const result = useMemo(() => {
     // Until the wider history arrives, the session's own solves stand in for it.
     const source = applySolveThreshold(wide?.solves ?? solves, { slowSolveThreshold, slowSolveHandling });
     const options = wide ? { scope, sessions: wide.sessions } : { scope: "session" as const, sessions };
@@ -40,4 +40,5 @@ export function useResultHistory(solve: Solve, solves: readonly Solve[]) {
       setScope: (next: CompareScope) => void controller.setSessionCompareScope(solve.sessionId, next),
     };
   }, [controller, loading, scope, sessions, solve, solves, wide, slowSolveThreshold, slowSolveHandling]);
+  return { ...result, resultChart };
 }

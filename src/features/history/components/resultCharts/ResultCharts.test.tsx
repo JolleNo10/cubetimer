@@ -10,7 +10,7 @@ import { caseSpread, compareSolveToHistory } from "../../../statistics/state/sta
 import { ResultCharts } from "./ResultCharts";
 import { CaseSpread } from "./CaseSpread";
 import { SolveDial } from "./SolveDial";
-import { SolveTimeline } from "./SolveTimeline";
+import { StepTimes } from "./StepTimes";
 import { StepTrends } from "./StepTrends";
 import { DetailedStepBreakdown } from "../StepBreakdown";
 import { StepScatter } from "./StepScatter";
@@ -56,7 +56,7 @@ describe("Result charts", () => {
   it.each(["timeline", "dial", "scatter", "spread", "trend"] as const)("shows the %s chart the solver chose, marked as pressed", (chart) => {
     const html = charts(chart);
     const pressed = [...html.matchAll(/aria-pressed="true"[^>]*>([^<]+)</g)].map((match) => match[1]);
-    expect(pressed[0].toLowerCase()).toBe(chart === "spread" ? "case comparison" : chart === "trend" ? "recent trend" : chart);
+    expect(pressed[0].toLowerCase()).toBe(chart === "timeline" ? "step times" : chart === "spread" ? "case comparison" : chart === "trend" ? "recent trend" : chart);
     expect(html.includes('aria-label="Scatter view"')).toBe(chart === "scatter");
     expect(html.includes("result-chart-takeaway")).toBe(chart !== "timeline" && chart !== "trend");
   });
@@ -111,12 +111,31 @@ describe("chart marks", () => {
     expect(html.match(/class="rc-dial-tick"/g)).toHaveLength(analysis.sliceTurns);
   });
 
-  it("uses a shared elapsed-time scale for timeline segments", () => {
-    const html = renderToStaticMarkup(<SolveTimeline analysis={analysis} />);
-    expect(html).toContain("ELAPSED TIME");
+  it("shows actual step times and recognition/execution on one common duration scale", () => {
+    const html = renderToStaticMarkup(<StepTimes analysis={analysis} comparison={comparison} loading={false} />);
+    expect(html).toContain("Recognition not measured");
     expect(html).toContain("Recognition");
     expect(html).toContain("Execution");
-    expect(html.match(/class="rc-grid"/g)?.length).toBeGreaterThan(1);
+    expect(html).toContain("Biggest gain");
+    expect(html).toContain("faster than typical");
+    expect(html).not.toContain("0.00s faster");
+    expect(html).toContain('class="step-times-typical-median"');
+    expect(html).toContain("Bars start at zero");
+  });
+
+  it("distinguishes skipped phases from missing typical history", () => {
+    const skippedAnalysis = {
+      ...analysis,
+      steps: analysis.steps.map((step, index) => index === 1 ? { ...step, skipped: true } : step),
+    };
+    const skippedComparison = {
+      ...comparison!,
+      steps: comparison!.steps.map((step, index) => index === 1 ? { ...step, skippedSeries: [true, true, true] } : step),
+    };
+    const html = renderToStaticMarkup(<StepTimes analysis={skippedAnalysis} comparison={skippedComparison} loading={false} />);
+    expect(html).toContain("Skipped this solve");
+    expect(html).toContain("no non-skipped history");
+    expect(renderToStaticMarkup(<StepTimes analysis={analysis} comparison={null} loading />)).toContain("Loading comparison history");
   });
 
   it("draws arrows from the usual only when there is history", () => {

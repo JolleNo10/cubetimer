@@ -17,6 +17,8 @@ export function SolveAnalysisReview({ solve, solves, analysis: suppliedAnalysis,
   const analysis = effectiveCfopAnalysis(solve) ?? suppliedAnalysis;
   const pauseMs = analysis.pauses.reduce((sum, pause) => sum + pause.durationMs, 0);
   const history = useResultHistory(solve, solves);
+  const breakdown = <DetailedStepBreakdown analysis={analysis} onPracticeStep={isUsableCfopAnalysis(solve) ? onPracticeStep : undefined}
+    comparison={history.comparison} caseSpread={history.spread} slim />;
   return <>
     <CfopAnalysisWarning solve={solve} />
     <div className="result-metrics">
@@ -39,12 +41,16 @@ export function SolveAnalysisReview({ solve, solves, analysis: suppliedAnalysis,
       onPracticeStep={onPracticeStep} /> : null}
     {analysis.stepsSkipped > 0 ? <div className="result-badge">{analysis.stepsSkipped} {analysis.stepsSkipped === 1 ? "step" : "steps"} skipped</div> : null}
     {analysis.turnsAfterSolution > 0 ? <div className="result-badge">{analysis.turnsAfterSolution} turns after the cube was solved</div> : null}
-    {/* Chart beside the table when the panel is wide enough, above it otherwise. */}
+    {/* Alternate charts sit beside the detail table; Step times uses the full row and tucks the detail table below. */}
     <div className="result-analysis">
-      <div className="result-analysis-body">
+      <div className={`result-analysis-body${history.resultChart === "timeline" ? " step-times-layout" : ""}`}>
         <ResultCharts analysis={analysis} comparison={history.comparison} spread={history.spread} loading={history.loading} />
-        <DetailedStepBreakdown analysis={analysis} onPracticeStep={isUsableCfopAnalysis(solve) ? onPracticeStep : undefined}
-          comparison={history.comparison} caseSpread={history.spread} slim />
+        {history.resultChart === "timeline" ? (
+          <details className="result-step-details">
+            <summary>Detailed step breakdown</summary>
+            {breakdown}
+          </details>
+        ) : breakdown}
       </div>
     </div>
     <p className="result-note">{RECOGNITION_NOTE}</p>

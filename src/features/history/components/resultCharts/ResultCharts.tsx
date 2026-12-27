@@ -6,10 +6,10 @@ import { CaseSpread } from "./CaseSpread";
 import { SolveDial } from "./SolveDial";
 import { StepScatter } from "./StepScatter";
 import { StepTrends } from "./StepTrends";
-import { SolveTimeline } from "./SolveTimeline";
+import { StepTimes } from "./StepTimes";
 import { seconds } from "./chartParts";
 
-const CHARTS: [ResultChart, string][] = [["timeline", "Timeline"], ["dial", "Dial"], ["spread", "Case comparison"], ["trend", "Recent trend"], ["scatter", "Scatter"]];
+const CHARTS: [ResultChart, string][] = [["timeline", "Step times"], ["dial", "Dial"], ["spread", "Case comparison"], ["trend", "Recent trend"], ["scatter", "Scatter"]];
 const SCATTERS: [ResultScatter, string, string][] = [
   ["recexec", "Recog vs exec", "Recognition against execution time"],
   ["speed", "Speed vs time", "Turning speed against execution time, with equal-move curves"],
@@ -53,7 +53,7 @@ export function ResultCharts({ analysis, comparison, spread, loading }: {
         </div>
       ) : null}
       {takeaway ? <p className="result-chart-takeaway" aria-live="polite">{takeaway}</p> : null}
-      {chart === "timeline" ? <SolveTimeline analysis={analysis} />
+      {chart === "timeline" ? <StepTimes analysis={analysis} comparison={visibleComparison} loading={loading} />
         : chart === "dial" ? <SolveDial analysis={analysis} />
         : chart === "scatter" ? <StepScatter steps={analysis.steps} comparison={visibleComparison} mode={scatter} />
           : chart === "trend" ? loading ? <div className="rc-empty small faint">Loading your history…</div> : <StepTrends steps={analysis.steps} comparison={visibleComparison} />
