@@ -220,7 +220,12 @@ describe("personal and canonical Training presentation", () => {
     expect(html).toContain(">Edit</button>"); expect(html).toContain(">Remove</button>"); expect(html).toContain("Use as mine");
     controller.training.state.update(s => ({ ...s, phase: "solving" }));
     expect(render(controller, <TrainingReferences />)).not.toContain(">Edit</button>");
-    controller.training.state.update(s => ({ ...s, phase: "ready", target: { ...target, origin: { kind: "solve-step", solveId: "history", stepName: "F2L Slot 1", slot: "FR" } } }));
+    controller.training.state.update(s => ({ ...s, phase: "ready", result: null, target: { ...target, origin: { kind: "solve-step", solveId: "history", stepName: "F2L Slot 1", slot: "FR", performedAlg: "R U R'" } } }));
+    const exact = render(controller, <TrainingReferences />);
+    expect(exact).toContain("YOUR SOLVE"); expect(exact).toContain("R U R&#x27;");
+    expect(exact).toContain("Show"); expect(exact).toContain("alternatives");
+    controller.training.state.update(s => ({ ...s, target: { ...target, origin: { kind: "solve-step", solveId: "history", stepName: "F2L Slot 1", slot: "FR", performedAlg: target.references[0].alg } } }));
+    expect(render(controller, <TrainingReferences />)).toContain("YOUR SOLVE · RECOMMENDED");
     expect(render(controller, <TrainingReferences />)).not.toContain("Use as mine");
     expect(render(controller, <TrainingReferences />)).not.toContain("Set custom algorithm");
     controller.training.state.update(s => ({ ...s, activity: "drill", phase: "ready", target, drill: { ...s.drill, running: true, status: "running" } }));

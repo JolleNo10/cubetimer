@@ -324,6 +324,10 @@ export function TrainingReferences({ previewIndex, onPreviewStep }: TrainingGuid
     : references[0];
   useEffect(() => { setShowAlternatives(false); setError(null); }, [target]);
   if (concealsTrainingAnswer(training)) return null;
+  const performedAlg = target?.family === "f2l" && target.origin.kind === "solve-step" ? target.origin.performedAlg : undefined;
+  const performedMatchesReference = performedAlg !== undefined && performedAlg === reference?.alg;
+  const alternatives = performedAlg ? references.filter(item => item.alg !== performedAlg) : references;
+  const listedAlternatives = alternatives.filter(item => item.alg !== reference?.alg);
   const useAsMine = async (sourceAlg: string) => {
     setBusy(true); setError(null);
     try {
@@ -333,6 +337,10 @@ export function TrainingReferences({ previewIndex, onPreviewStep }: TrainingGuid
   };
   const guideActive = (training.phase === "ready" || training.phase === "solving") && !training.result;
   return <div className="f2l-reference">
+    {performedAlg && !performedMatchesReference ? <section className="training-my-algorithm" aria-label="Your solve">
+      <div className="result-context-label">YOUR SOLVE</div>
+      <div className="mono f2l-reference-alg">{performedAlg}</div>
+    </section> : null}
     {preference ? <section className="training-my-algorithm" aria-label="My algorithm">
       <div className="result-context-label">MY ALGORITHM <span aria-label="Personal algorithm">★</span></div>
       {preferred ? <>
@@ -344,7 +352,7 @@ export function TrainingReferences({ previewIndex, onPreviewStep }: TrainingGuid
       {preference.note ? <p className="small training-algorithm-note">{preference.note}</p> : null}
       {canManage && identity ? <TrainingAlgorithmEditor key={trainingCatalogueKey(identity)} identity={identity} preference={preference} canEdit={canEdit} /> : null}
     </section> : null}
-    <div className="result-context-label">RECOMMENDED</div>
+    <div className="result-context-label">{performedMatchesReference ? "YOUR SOLVE · RECOMMENDED" : "RECOMMENDED"}</div>
     {reference ? <>
       <div className="row wrap"><strong>{reference.stm} STM</strong>
         {!result && target?.family === "f2l" ? <span className="phase-case">{target.references[0]?.caseName}</span> : null}
@@ -354,11 +362,11 @@ export function TrainingReferences({ previewIndex, onPreviewStep }: TrainingGuid
       {canManage && references[0] ? <button type="button" className="ghost small" disabled={!canEdit}
         onClick={() => void useAsMine(references[0].sourceAlg)}>Use as mine</button> : null}
       {!preference && canManage && identity ? <TrainingAlgorithmEditor key={trainingCatalogueKey(identity)} identity={identity} preference={null} canEdit={canEdit} /> : null}
-      {!result && references.length > 1 ? <>
+      {!result && listedAlternatives.length > 0 ? <>
         <button className="ghost small" onClick={() => setShowAlternatives(shown => !shown)}>
-          {showAlternatives ? "Hide alternatives" : `Show ${references.length - 1} ${references.length === 2 ? "alternative" : "alternatives"}`}
+          {showAlternatives ? "Hide alternatives" : `Show ${listedAlternatives.length} ${listedAlternatives.length === 1 ? "alternative" : "alternatives"}`}
         </button>
-        {showAlternatives ? <div className="f2l-alternatives">{references.slice(1).map(alternative =>
+        {showAlternatives ? <div className="f2l-alternatives">{listedAlternatives.map(alternative =>
           <div key={`${alternative.rank}-${alternative.alg}`} className="f2l-alternative">
             <div className="row wrap"><strong>#{alternative.rank}</strong><span className="small faint">{alternative.stm} STM</span></div>
             <div className="mono f2l-reference-alg">{alternative.alg}</div>

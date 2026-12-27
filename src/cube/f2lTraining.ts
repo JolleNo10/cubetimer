@@ -49,7 +49,7 @@ export type F2lTrainingSolveInput = TrainingSolveInput;
 
 export type F2lTrainingOrigin =
   | { kind: "catalog"; library: F2lTrainingLibrary; caseName: string; group: string }
-  | { kind: "solve-step"; solveId: string; stepName: string; slot: string };
+  | { kind: "solve-step"; solveId: string; stepName: string; slot: string; performedAlg?: string };
 
 export type F2lReference = {
   rank: number;
@@ -434,7 +434,8 @@ export function buildExactF2lTarget(
     goal,
     info: {
       family: "f2l",
-      origin: { kind: "solve-step", solveId: solve.id, stepName: step.name, slot: step.slot },
+      origin: { kind: "solve-step", solveId: solve.id, stepName: step.name, slot: step.slot,
+        ...(step.moves ? { performedAlg: step.moves } : {}) },
       crossFace,
       trainingRotation,
       position,
