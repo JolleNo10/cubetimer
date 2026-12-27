@@ -67,6 +67,21 @@ describe("shared Training presentation", () => {
     expect(html).not.toContain("connection-panel");
   });
 
+  it("centers exact Review F2L guidance beneath the usable cube and removes it from the sidebar", async () => {
+    const controller = await selected();
+    const target = controller.training.state.get().target!;
+    if (target.family !== "f2l") throw new Error("Expected an F2L target");
+    controller.training.state.update(state => ({ ...state, phase: "ready", target: { ...target,
+      origin: { kind: "solve-step", solveId: "reviewed", stepName: "F2L Slot 1", slot: "FR", performedAlg: "R U R'" } } }));
+    const html = render(controller, <TrainingWorkspace library={<div />} details={<div>Secondary details</div>} emptyMessage="Choose" />);
+    expect(html.indexOf('class="focused-f2l-reference"')).toBeGreaterThan(html.indexOf('class="stage f2l-stage"'));
+    expect(html.indexOf('class="focused-f2l-reference"')).toBeLessThan(html.indexOf('class="training-input-controls"'));
+    expect(html.indexOf('class="focused-f2l-reference"')).toBeLessThan(html.indexOf('class="column right training-target-column"'));
+    expect(html).toContain("YOUR SOLVE"); expect(html).toContain("R U R&#x27;");
+    expect(html.match(/YOUR SOLVE/g)?.length).toBe(1);
+    expect(html).toContain("Show"); expect(html).toContain("alternatives");
+  });
+
   it("limits grip following to F2L and freezes recognition/result cube input", async () => {
     const controller = await selected();
     expect(render(controller, <TrainingCubeStage />)).toContain('data-follow-grip="true"');

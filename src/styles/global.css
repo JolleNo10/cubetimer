@@ -1610,7 +1610,12 @@ button.icon { display: inline-grid; place-items: center; padding: 8px; }
 .training-workspace-column .cube-view { flex: none; height: clamp(320px, 62dvh, 720px); min-height: 0; container-type: inline-size; }
 .training-workspace-column .facelet-net { align-self: center; }
 .training-workspace-column .facelet-face div { width: clamp(12px, 6cqw, 42px) !important; height: clamp(12px, 6cqw, 42px) !important; }
+.focused-f2l-reference { width: min(100%, 900px); align-self: center; min-width: 0; }
+.focused-f2l-reference .f2l-reference { margin-top: 8px; }
+.focused-f2l-reference .f2l-reference-alg { font-size: clamp(13px, 1.2vw, 16px); }
+.training-workspace-column.focused-exact-f2l .cube-view { height: clamp(320px, 40dvh, 500px); }
 @media (max-width: 820px) { .training-workspace-column .cube-view { height: clamp(260px, 48dvh, 460px); } }
+@media (max-width: 820px) { .training-workspace-column.focused-exact-f2l .cube-view { height: clamp(260px, 40dvh, 380px); } }
 
 .statistics-f2l-layout { display: grid; gap: 18px; min-width: 0; }
 .f2l-performance-panel { min-width: 0; }

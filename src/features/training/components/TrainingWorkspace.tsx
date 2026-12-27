@@ -30,6 +30,7 @@ export function TrainingWorkspace({ library, details, emptyMessage }: {
   const target = useStoreValue(controller.training.state, state => state.target);
   const guide = useStoreValue(controller.training.state, state => state.guide);
   const roundResult = useStoreValue(controller.training.state, state => state.activity === "drill" && state.phase === "result");
+  const focusedExactF2l = activity === "single" && family === "f2l" && target?.origin.kind === "solve-step";
   const [preview, setPreview] = useState<{
     index: number; target: TrainingState["target"]; guide: TrainingGuideProgress;
   } | null>(null);
@@ -45,12 +46,15 @@ export function TrainingWorkspace({ library, details, emptyMessage }: {
   return (
     <div className={`app-body ${f2l ? "f2l-training" : "training"}-layout${drill.running ? " drill-running-layout" : drill.status === "summary" ? " drill-summary-layout" : ""}`}>
       <div className="column left training-library-column">{drill.running ? <TrainingDrillPanel /> : library}</div>
-      <div className="column training-workspace-column">
+      <div className={`column training-workspace-column${focusedExactF2l ? " focused-exact-f2l" : ""}`}>
         {error ? <div className="notice error"><span className="grow">{error}</span><button className="ghost" onClick={() => controller.dismissError()}>Dismiss</button></div> : null}
         {drill.status === "summary" ? <TrainingDrillSummary /> : <>
           {activity === "drill" ? drill.running ? <TrainingDrillControls /> : <TrainingDrillPanel /> : <TrainingSetupPanel />}
           {roundResult ? <div className="panel training-round-feedback" aria-label="Case result"><TrainingRecognition /><TrainingAttempt />{drill.lastOutcome === "skipped" ? <><strong>Case skipped</strong><p className="small dim">Original case restored for review. No completed attempt saved.</p></> : null}</div> : null}
           <TrainingCubeStage preview={stepPreview} />
+          {focusedExactF2l ? <div className="focused-f2l-reference" aria-label="F2L solution guidance">
+            <TrainingReferences previewIndex={previewIndex} onPreviewStep={onPreviewStep} />
+          </div> : null}
           <TrainingInputControls />
         </>}
       </div>
@@ -67,6 +71,7 @@ function TrainingTargetPanel({ details, emptyMessage, previewIndex, onPreviewSte
   const target = useStoreValue(controller.training.state, state => state.target);
   const result = useStoreValue(controller.training.state, state => state.result);
   const training = useTrainingState();
+  const focusedExactF2l = training.activity === "single" && family === "f2l" && target?.origin.kind === "solve-step";
   const concealed = concealsTrainingAnswer(training);
   const f2l = family === "f2l";
   return (
@@ -82,7 +87,7 @@ function TrainingTargetPanel({ details, emptyMessage, previewIndex, onPreviewSte
           <TrainingActions />
           {details}
           <TrainingPersonalPerformance />
-          <TrainingReferences previewIndex={previewIndex} onPreviewStep={onPreviewStep} />
+          {!focusedExactF2l ? <TrainingReferences previewIndex={previewIndex} onPreviewStep={onPreviewStep} /> : null}
         </>}
       </div>
     </div>
